@@ -1,0 +1,9 @@
+import React, { useRef } from 'react';
+import { Annotation } from '../core/model';
+import { highlightColors, segments } from '../core/annotations';
+export type ScriptTextProps = { text: string; annotations: Annotation[]; fontSize: number; onSelect?: (range: {start:number;end:number}) => void; onAnnotation?: (id:string) => void };
+export default function ScriptText({text, annotations, fontSize, onSelect, onAnnotation}: ScriptTextProps) {
+  const root = useRef<HTMLDivElement>(null);
+  function selected() { if (!onSelect || !root.current) return; const selection = window.getSelection(); if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return; const range = selection.getRangeAt(0); if (!root.current.contains(range.startContainer) || !root.current.contains(range.endContainer)) return; const prefix = document.createRange(); prefix.selectNodeContents(root.current); prefix.setEnd(range.startContainer, range.startOffset); const start = prefix.toString().length; const end = start + range.toString().length; if (end > start && end <= text.length) onSelect({start,end}); }
+  return <div ref={root} onPointerUp={selected} onTouchEnd={selected} onKeyUp={selected} style={{fontFamily:'inherit',fontSize,lineHeight:1.85,color:'#191F28',whiteSpace:'pre-wrap',overflowWrap:'anywhere',userSelect:'text',minHeight:180}}>{segments(text,annotations).map(part => <span key={part.start} onClick={() => { if (window.getSelection()?.isCollapsed && part.annotation) onAnnotation?.(part.annotation.id); }} title={part.annotation?.memo || undefined} style={part.annotation ? {backgroundColor:highlightColors[part.annotation.color],borderBottom:part.annotation.memo ? '2px solid #2563EB' : undefined,borderRadius:2,cursor:onAnnotation ? 'pointer':'text'} : undefined}>{part.text}</span>)}</div>;
+}

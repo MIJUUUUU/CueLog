@@ -1,0 +1,45 @@
+/* Cuelog theme proposal v1. Shared tokens; no application implementation. */
+:root {
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-pressed: #1e40af;
+  --color-primary-soft: #eff6ff;
+  --color-on-primary: #ffffff;
+  --color-background: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-secondary: #f2f4f6;
+  --color-text: #191f28;
+  --color-text-secondary: #596579;
+  --color-border: #e5e8eb;
+  --color-control-border: #8491a3;
+  --color-success: #15803d;
+  --color-warning: #92400e;
+  --color-danger: #b91c1c;
+  --color-disabled-background: #e5e8eb;
+  --color-disabled-text: #596579;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-label: 0.875rem;
+  --font-body: 1rem;
+  --font-title: 1.5rem;
+  --font-script: 1.5rem;
+  --line-body: 1.6;
+  --line-script: 1.8;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-dialog: 20px;
+  --button-height: 48px;
+  --touch-target-min: 44px;
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 5px #2563eb;
+  --shadow-overlay: 0 12px 40px rgb(25 31 40 / 12%);
+  --duration-fast: 150ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; }
+}
