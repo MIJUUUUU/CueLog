@@ -4,7 +4,7 @@ Expo SDK 55 + React Native + TypeScript 기반 발표 연습 앱/웹 첫 버전.
 
 ## 실행
 
-Node 22 이상, npm 환경에서:
+프로젝트 루트(`cuelog/`)에서 Node 22 이상, npm 환경으로 실행한다:
 
 ```sh
 npm ci

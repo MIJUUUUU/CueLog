@@ -1,7 +1,7 @@
 # Cuelog mascot v1 generation record
 
 Tool: built-in ImageGen
-Output: ../assets/brand/cuelog-mascot-v1.png
+Output: ../../assets/brand/cuelog-mascot-v1.png
 Background: transparent
 Status: initial concept for review
 

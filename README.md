@@ -54,8 +54,8 @@ Cuelog는 PDF를 보며 페이지별 대본을 작성하고, 완성한 대본으
 
 - 일반 버튼 높이: **48px**.
 - 문장 선택 도구의 터치 영역: **44px**.
-- 앱·웹의 공통 색상·크기: [`cuelog/src/theme.ts`](cuelog/src/theme.ts).
-- 공통 UI: [`cuelog/src/components/ui.tsx`](cuelog/src/components/ui.tsx).
+- 앱·웹의 공통 색상·크기: [`src/theme.ts`](src/theme.ts).
+- 공통 UI: [`src/components/ui.tsx`](src/components/ui.tsx).
 
 ## 기술 구성
 
@@ -69,22 +69,27 @@ Cuelog는 PDF를 보며 페이지별 대본을 작성하고, 완성한 대본으
 | 검증 | TypeScript, Node 테스트 러너, tsx |
 
 ```text
-cuelog/
+cuelog/                     # Git 저장소 및 앱 최상위
 ├── App.tsx                 # 발표 작성·완성·연습·결과 화면
+├── package.json
+├── README.md
+├── assets/brand/           # 앱·문서에서 함께 쓰는 캐릭터
+├── docs/
+│   ├── DEVELOPMENT.md      # 개발 실행 및 검증 기록
+│   ├── WORKSHEET_UPDATE.md # 작업지 UI 변경 기록
+│   └── design/             # 디자인 가이드·생성 기록
 ├── src/
 │   ├── components/         # 공통 UI와 대본 편집 도구
-│   ├── core/               # 데이터·타이머·주석·선택 도구 위치 계산
-│   ├── platform/           # 웹·네이티브 PDF/저장/텍스트 선택 구현
+│   ├── core/               # 데이터·타이머·주석·선택 위치 계산
+│   ├── platform/           # 웹·네이티브별 구현
 │   └── theme.ts            # 공통 디자인 기준
 ├── tests/                  # 로직 테스트
 └── public/                 # 웹 PDF 워커
-assets/brand/               # 캐릭터 이미지
-design/                     # 디자인 가이드와 초기 토큰
 ```
 
 ## 로컬 실행
 
-Node.js 22 이상과 npm을 준비합니다.
+Node.js 22 이상과 npm을 준비합니다. 저장소를 복제한 뒤 프로젝트 루트에서 실행합니다.
 
 ```sh
 cd cuelog
@@ -100,7 +105,7 @@ npm test
 npm run build
 ```
 
-웹 배포 파일은 `cuelog/dist/`에 생성됩니다. PDF.js 버전을 변경하면 `public/pdf.worker.min.mjs`도 같은 버전으로 갱신해야 합니다.
+웹 배포 파일은 `dist/`에 생성됩니다. PDF.js 버전을 변경하면 `public/pdf.worker.min.mjs`도 같은 버전으로 갱신해야 합니다.
 
 iOS 개발 실행:
 
@@ -127,7 +132,7 @@ Xcode와 CocoaPods가 필요합니다. 네이티브 PDF 모듈을 사용하므�
 - 작업지 개편 버전의 iOS JavaScript 번들 생성 확인. 이후 문장 도구 개선본의 iOS 번들은 별도 확인 필요.
 - 브라우저에서 실제 드래그·메모 입력·PDF 업로드를 수행하는 종단 간 검증은 미완료.
 - iPad 실기기, Xcode 바이너리 빌드, 앱스토어 제출은 미완료.
-- 개발 의존성 보안 점검 및 상세 실행 정보는 [개발 문서](cuelog/README.md)를 참고하세요.
+- 개발 의존성 보안 점검 및 상세 실행 정보는 [개발 문서](docs/DEVELOPMENT.md)를 참고하세요.
 
 ## 이후 개발
 
