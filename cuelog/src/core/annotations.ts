@@ -1,5 +1,5 @@
 import { Annotation } from './model';
-export const highlightColors = { yellow: '#FFF0A6', blue: '#D8E9FF' };
+export const highlightColors = { yellow: '#FFF0A6', blue: '#D8E9FF', pink: '#FCE0ED', none: 'transparent' };
 export function segments(text: string, annotations: Annotation[]) {
   const valid = annotations.filter(a => a.start >= 0 && a.end <= text.length && a.start < a.end && text.slice(a.start, a.end) === a.quote);
   const points = [...new Set([0, text.length, ...valid.flatMap(a => [a.start, a.end])])].sort((a,b) => a-b);

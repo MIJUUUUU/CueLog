@@ -4,3 +4,6 @@ dist/
 .sites-runtime/
 .DS_Store
 *.tar.gz
+
+# Personal planning document (keep local only)
+/CUELOG_PLAN.md

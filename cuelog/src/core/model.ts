@@ -1,4 +1,4 @@
-export type Annotation = { id: string; start: number; end: number; quote: string; color: 'yellow' | 'blue'; memo: string };
+export type Annotation = { id: string; start: number; end: number; quote: string; color: 'yellow' | 'blue' | 'pink' | 'none'; memo: string; bold?: boolean; size?: number };
 export type Page = { id: string; title: string; script: string; note: string; target: number; pdfPage?: number; annotations?: Annotation[] };
 export type Check = { pageId: string; at: number };
 export type Session = { id: string; version: number; date: string; total: number; times: Record<string, number>; checks: Check[]; complete: boolean; mode?: 'practice' | 'present'; pageTitles?: Record<string, string>; target?: number };
