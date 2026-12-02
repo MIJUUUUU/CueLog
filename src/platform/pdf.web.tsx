@@ -2,7 +2,29 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import * as picker from 'expo-document-picker';
 import { s } from '../components/ui';
-const load = async () => { const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'; return pdfjs; };
+type PdfJs = { getDocument: (...args: any[]) => any };
+let pdfjsPromise: Promise<PdfJs> | null = null;
+function load(): Promise<PdfJs> {
+  const browser = window as Window & { __cuelogPdfjs?: PdfJs };
+  if (browser.__cuelogPdfjs) return Promise.resolve(browser.__cuelogPdfjs);
+  if (!pdfjsPromise) pdfjsPromise = new Promise<PdfJs>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = '/pdf-bridge.mjs';
+    script.onload = () => browser.__cuelogPdfjs ? resolve(browser.__cuelogPdfjs) : reject(new Error('PDF 모듈을 불러오지 못했어요.'));
+    script.onerror = () => reject(new Error('PDF 모듈을 불러오지 못했어요.'));
+    document.head.appendChild(script);
+  }).catch(error => { pdfjsPromise = null; throw error; });
+  return pdfjsPromise;
+}
+let thumbnailDocument: { uri: string; promise: Promise<any> } | null = null;
+async function getThumbnailDocument(uri: string) {
+  if (thumbnailDocument?.uri === uri) return thumbnailDocument.promise;
+  const pdfjs = await load();
+  const promise = pdfjs.getDocument(uri).promise;
+  thumbnailDocument = { uri, promise };
+  return promise;
+}
 export async function pickPdf(): Promise<{ uri: string; name: string; count: number } | null> {
   const result = await picker.getDocumentAsync({ type: 'application/pdf', multiple: false }); if (result.canceled) return null;
   const asset = result.assets[0]; if ((asset.size || 0) > 20 * 1024 * 1024) throw new Error('PDF는 20MB 이하로 선택해주세요.');
@@ -18,4 +40,37 @@ export function PdfView({ uri, page, onCount }: { uri: string; page: number; onC
     return () => { alive = false; render?.cancel(); task?.destroy(); };
   }, [uri, page]);
   return <View style={{ flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', padding: 12 }}>{busy && <ActivityIndicator />}{error ? <Text style={s.muted}>{error}</Text> : <canvas ref={canvas} aria-label={`발표 자료 ${page}쪽`} style={{ display: busy ? 'none' : 'block', maxWidth: '100%', maxHeight: 540, objectFit: 'contain', width: '100%', height: 'auto' }} />}</View>;
+}
+export function PdfThumbnail({ uri, page }: { uri: string; page: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let render: any;
+    setError(false);
+    (async () => {
+      try {
+        const document = await getThumbnailDocument(uri);
+        if (!alive) return;
+        const pdfPage = await document.getPage(page);
+        if (!alive || !canvas.current) return;
+        const base = pdfPage.getViewport({ scale: 1 });
+        const ratio = Math.min(280 / base.width, 150 / base.height);
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        const viewport = pdfPage.getViewport({ scale: ratio * pixelRatio });
+        const element = canvas.current;
+        element.width = Math.ceil(viewport.width);
+        element.height = Math.ceil(viewport.height);
+        element.style.width = `${viewport.width / pixelRatio}px`;
+        element.style.height = `${viewport.height / pixelRatio}px`;
+        render = pdfPage.render({ canvas: element, canvasContext: element.getContext('2d')!, viewport });
+        await render.promise;
+      } catch (cause) {
+        if (alive && (cause as Error)?.name !== 'RenderingCancelledException') setError(true);
+      }
+    })();
+    return () => { alive = false; render?.cancel(); };
+  }, [uri, page]);
+  if (error) return <Text style={s.muted}>미리보기를 표시하지 못했어요</Text>;
+  return <canvas ref={canvas} aria-label={`PDF ${page}쪽 미리보기`} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />;
 }

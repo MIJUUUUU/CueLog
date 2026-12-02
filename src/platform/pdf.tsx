@@ -14,3 +14,6 @@ export function PdfView({ uri, page, onCount }: { uri: string; page: number; onC
   const [error, setError] = React.useState(false);
   return <View style={{ flex: 1, minHeight: 300 }}>{error ? <Text style={s.muted}>PDF를 표시하지 못했어요. 파일을 다시 확인해주세요.</Text> : <Pdf source={{ uri }} page={page} singlePage enablePaging onLoadComplete={count => onCount?.(count)} onError={() => setError(true)} style={{ flex: 1, minHeight: 300, backgroundColor: '#fff' }} />}</View>;
 }
+export function PdfThumbnail({ uri, page }: { uri: string; page: number }) {
+  return <Pdf source={{ uri }} page={page} singlePage fitPolicy={0} style={{ width: '100%', height: 150, backgroundColor: '#fff' }} />;
+}
