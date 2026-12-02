@@ -1,1 +1,22 @@
-{"expo":{"name":"Cuelog","slug":"cuelog","version":"0.1.0","orientation":"default","userInterfaceStyle":"light","ios":{"supportsTablet":true},"web":{"bundler":"metro","name":"Cuelog · 함께 준비하는 발표","description":"대본과 함께 연습하고, 기록으로 다듬는 발표 작업실"},"plugins":["expo-document-picker"]}}
+{
+  "expo": {
+    "name": "Cuelog",
+    "slug": "cuelog",
+    "version": "0.1.0",
+    "orientation": "landscape",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "requireFullScreen": true
+    },
+    "web": {
+      "bundler": "metro",
+      "name": "Cuelog · 함께 준비하는 발표",
+      "description": "대본과 함께 연습하고, 기록으로 다듬는 발표 작업실",
+      "orientation": "landscape"
+    },
+    "plugins": [
+      "expo-document-picker"
+    ]
+  }
+}
