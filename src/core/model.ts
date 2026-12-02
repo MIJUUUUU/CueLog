@@ -1,8 +1,8 @@
-export type Annotation = { id: string; start: number; end: number; quote: string; color: 'yellow' | 'blue' | 'pink' | 'none'; memo: string; bold?: boolean; size?: number };
+export type Annotation = { id: string; start: number; end: number; quote: string; color: 'yellow' | 'blue' | 'pink' | 'none'; memo: string; bold?: boolean; underline?: boolean; size?: number };
 export type Page = { id: string; title: string; script: string; note: string; target: number; pdfPage?: number; annotations?: Annotation[] };
 export type Check = { pageId: string; at: number };
 export type Session = { id: string; version: number; date: string; total: number; times: Record<string, number>; checks: Check[]; complete: boolean; mode?: 'practice' | 'present'; pageTitles?: Record<string, string>; target?: number };
-export type Deck = { id: string; title: string; target: number; version: number; updated: string; pages: Page[]; sessions: Session[]; pdf?: string; pdfName?: string; status?: 'draft' | 'ready' };
+export type Deck = { id: string; title: string; target: number; version: number; updated: string; pages: Page[]; sessions: Session[]; pdf?: string; pdfName?: string; status?: 'draft' | 'ready'; scriptFontSize?: number; lastPageId?: string };
 export const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 export const newPage = (title = '새 페이지'): Page => ({ id: uid(), title, script: '', note: '', target: 0 });
 export const newDeck = (title: string, target: number): Deck => ({ id: uid(), title, target, version: 1, updated: new Date().toISOString(), pages: [newPage('도입')], sessions: [] });
