@@ -111,7 +111,9 @@ export default function RehearsalScreen(props: Props) {
         </View>
       </View>
       <Text style={[s.muted, { textAlign: 'center' }]}>
-        {Platform.OS === 'web' ? '키보드 방향키로 페이지를 넘길 수 있어요.' : '페이지를 넘기며 내 속도로 진행하세요.'}
+        {Platform.OS === 'web'
+          ? '방향키로 페이지를 넘기고, 스페이스로 일시정지·계속할 수 있어요.'
+          : '페이지를 넘기며 내 속도로 진행하세요.'}
       </Text>
     </View>
   );

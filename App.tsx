@@ -17,7 +17,7 @@ import { Button, Icon, s } from './src/components/ui';
 import { remapAnnotations } from './src/core/annotations';
 import { Deck, exampleDeck, newDeck, newPage, Page, Session, uid } from './src/core/model';
 import { RehearsalClock } from './src/core/timer';
-import { useArrowKeys, useRehearsalGuards } from './src/hooks/useRehearsalGuards';
+import { useRehearsalGuards, useRehearsalKeys } from './src/hooks/useRehearsalGuards';
 import { useDeckStore } from './src/hooks/useDeckStore';
 import { useToast } from './src/hooks/useToast';
 import { pickPdf } from './src/platform/pdf';
@@ -86,7 +86,7 @@ function Cuelog() {
       rerender();
     }
   });
-  useArrowKeys(live && !modal, move, [pageIndex, deck]);
+  useRehearsalKeys(live && !modal, { onMove: move, onToggleRunning: toggleRunning }, [pageIndex, deck]);
 
   // ---- deck updates ----
 
@@ -245,6 +245,13 @@ function Cuelog() {
     setScreen(mode);
     setModal(null);
   }
+  function toggleRunning() {
+    const current = clock.current;
+    if (!current) return;
+    if (current.running) current.pause();
+    else current.resume();
+    rerender();
+  }
   function finish() {
     if (!deck || !clock.current) return;
     clock.current.pause();
@@ -384,10 +391,7 @@ function Cuelog() {
               rerender();
               notify(`${pageIndex + 1}쪽에 체크했어요. 연습 후 다시 확인해보세요.`);
             }}
-            onToggleRunning={() => {
-              running ? clock.current?.pause() : clock.current?.resume();
-              rerender();
-            }}
+            onToggleRunning={toggleRunning}
             onFinish={() => {
               clock.current?.pause();
               setModal('finish');

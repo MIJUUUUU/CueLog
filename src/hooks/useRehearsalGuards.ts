@@ -36,11 +36,22 @@ export function useRehearsalGuards(live: boolean, tick: () => void, pauseIfRunni
   }, [live]);
 }
 
-/** Left/right arrow keys turn pages on the web (ignored while typing or when a dialog is open). */
-export function useArrowKeys(enabled: boolean, onMove: (delta: number) => void, deps: unknown[]) {
+const isTyping = (target: EventTarget | null) =>
+  !!(target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]');
+
+/**
+ * Rehearsal keyboard shortcuts on the web (off while a dialog is open):
+ * - Left/right arrows turn pages.
+ * - Space pauses and resumes the timer.
+ */
+export function useRehearsalKeys(
+  enabled: boolean,
+  { onMove, onToggleRunning }: { onMove: (delta: number) => void; onToggleRunning: () => void },
+  deps: unknown[],
+) {
   useEffect(() => {
     if (!enabled || Platform.OS !== 'web') return;
-    const handler = (e: KeyboardEvent) => {
+    const arrows = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA', 'BUTTON'].includes((e.target as HTMLElement)?.tagName)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
@@ -51,7 +62,27 @@ export function useArrowKeys(enabled: boolean, onMove: (delta: number) => void, 
         onMove(-1);
       }
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    // Capture phase + stopPropagation: otherwise Space would also "press" whichever button has focus
+    // (e.g. the pause button just clicked) and toggle twice. preventDefault stops the page from scrolling.
+    const space = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || isTyping(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) onToggleRunning();
+    };
+    const blockSpaceUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isTyping(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', arrows);
+    window.addEventListener('keydown', space, true);
+    window.addEventListener('keyup', blockSpaceUp, true);
+    return () => {
+      window.removeEventListener('keydown', arrows);
+      window.removeEventListener('keydown', space, true);
+      window.removeEventListener('keyup', blockSpaceUp, true);
+    };
   }, [enabled, ...deps]);
 }
