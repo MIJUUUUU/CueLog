@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import * as picker from 'expo-document-picker';
 import { s } from '../components/ui';
+import { pdfIdOf } from '../core/pdfRefs';
+import { loadPdf, savePdf } from './storage.web';
 type PdfJs = { getDocument: (...args: any[]) => any };
 let pdfjsPromise: Promise<PdfJs> | null = null;
 function load(): Promise<PdfJs> {
@@ -22,12 +24,25 @@ function load(): Promise<PdfJs> {
     });
   return pdfjsPromise;
 }
-let thumbnailDocument: { uri: string; promise: Promise<any> } | null = null;
-async function getThumbnailDocument(uri: string) {
-  if (thumbnailDocument?.uri === uri) return thumbnailDocument.promise;
-  const pdfjs = await load();
-  const promise = pdfjs.getDocument(uri).promise;
-  thumbnailDocument = { uri, promise };
+/**
+ * One open pdf.js document shared by the page view and the thumbnails.
+ * Turning pages reuses it; opening a different PDF closes the previous one.
+ */
+let openDoc: { uri: string; promise: Promise<any> } | null = null;
+function openDocument(uri: string): Promise<any> {
+  if (openDoc?.uri === uri) return openDoc.promise;
+  const previous = openDoc;
+  const promise = (async () => {
+    const pdfjs = await load();
+    // Stored PDFs are read from IndexedDB; older decks may still hold a data URL.
+    const source = pdfIdOf(uri) ? { data: new Uint8Array(await (await loadPdf(uri)).arrayBuffer()) } : uri;
+    return pdfjs.getDocument(source).promise;
+  })();
+  openDoc = { uri, promise };
+  promise.catch(() => {
+    if (openDoc?.promise === promise) openDoc = null;
+  });
+  previous?.promise.then((doc) => doc.destroy()).catch(() => {});
   return promise;
 }
 export async function pickPdf(): Promise<{ uri: string; name: string; count: number } | null> {
@@ -36,17 +51,12 @@ export async function pickPdf(): Promise<{ uri: string; name: string; count: num
   const asset = result.assets[0];
   if ((asset.size || 0) > 20 * 1024 * 1024) throw new Error('PDF는 20MB 이하로 선택해주세요.');
   const file = asset.file || (await (await fetch(asset.uri)).blob());
-  const uri = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
   const pdfjs = await load();
-  const doc = await pdfjs.getDocument(uri).promise;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const count = doc.numPages;
   await doc.destroy();
   if (count > 100) throw new Error('PDF는 100쪽 이하로 선택해주세요.');
+  const uri = await savePdf(file);
   return { uri, name: asset.name, count };
 }
 export function PdfView({ uri, page, onCount }: { uri: string; page: number; onCount?: (count: number) => void }) {
@@ -55,16 +65,12 @@ export function PdfView({ uri, page, onCount }: { uri: string; page: number; onC
   const [busy, setBusy] = useState(true);
   useEffect(() => {
     let alive = true;
-    let task: any;
     let render: any;
     setBusy(true);
     setError('');
     (async () => {
       try {
-        const pdfjs = await load();
-        if (!alive) return;
-        task = pdfjs.getDocument(uri);
-        const doc = await task.promise;
+        const doc = await openDocument(uri);
         if (!alive) return;
         onCount?.(doc.numPages);
         const pdfPage = await doc.getPage(page);
@@ -86,7 +92,6 @@ export function PdfView({ uri, page, onCount }: { uri: string; page: number; onC
     return () => {
       alive = false;
       render?.cancel();
-      task?.destroy();
     };
   }, [uri, page]);
   return (
@@ -120,7 +125,7 @@ export function PdfThumbnail({ uri, page }: { uri: string; page: number }) {
     setError(false);
     (async () => {
       try {
-        const document = await getThumbnailDocument(uri);
+        const document = await openDocument(uri);
         if (!alive) return;
         const pdfPage = await document.getPage(page);
         if (!alive || !canvas.current) return;
