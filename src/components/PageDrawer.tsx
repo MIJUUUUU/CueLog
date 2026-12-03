@@ -3,7 +3,7 @@ import { Animated, FlatList, Platform, Pressable, StyleSheet, Text, useWindowDim
 import { Page } from '../core/model';
 import { PdfThumbnail } from '../platform/pdf';
 import { theme } from '../theme';
-import { Button, s } from './ui';
+import { Button, IconButton, s } from './ui';
 
 type Props = {
   open: boolean;
@@ -15,6 +15,21 @@ type Props = {
   onSelect: (index: number) => void;
   onAdd: () => void;
 };
+
+const LIST_ID = 'page-drawer-list';
+
+// Thin, light scrollbar for the page list on the web (the browser default is wide and grey).
+if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getElementById(`${LIST_ID}-style`)) {
+  const style = document.createElement('style');
+  style.id = `${LIST_ID}-style`;
+  style.textContent = `
+    #${LIST_ID} { scrollbar-width: thin; scrollbar-color: rgba(100, 116, 139, 0.35) transparent; }
+    #${LIST_ID}::-webkit-scrollbar { width: 6px; }
+    #${LIST_ID}::-webkit-scrollbar-track { background: transparent; }
+    #${LIST_ID}::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 3px; }
+  `;
+  document.head.appendChild(style);
+}
 
 export default function PageDrawer({ open, pages, pdf, selected, editable, onClose, onSelect, onAdd }: Props) {
   const { width } = useWindowDimensions();
@@ -52,11 +67,10 @@ export default function PageDrawer({ open, pages, pdf, selected, editable, onClo
       >
         <View style={styles.heading}>
           <Text style={s.h2}>페이지</Text>
-          <Button compact variant="ghost" icon="x" onPress={onClose}>
-            닫기
-          </Button>
+          <IconButton name="x" label="페이지 목록 닫기" onPress={onClose} />
         </View>
         <FlatList
+          nativeID={LIST_ID}
           data={pages}
           style={{ flex: 1 }}
           keyExtractor={(item) => item.id}
