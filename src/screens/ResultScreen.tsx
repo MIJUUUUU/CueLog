@@ -62,7 +62,7 @@ export default function ResultScreen({ deck, result, wide, fit, onBack, onRetry 
           <Text style={s.muted}>체크한 페이지부터 돌아보세요.</Text>
         </View>
       </View>
-      <View style={[s.panel, { padding: 0, overflow: 'hidden' }, fit && { flexShrink: 1, minHeight: 0 }]}>
+      <View style={[s.panel, { padding: 0, gap: 0, overflow: 'hidden' }, fit && { flexShrink: 1, minHeight: 0 }]}>
         <View style={[s.row, styles.tableHead]}>
           <Text style={[s.label, { flex: 1 }]}>페이지</Text>
           <Text style={[s.label, styles.cell]}>지난 회차</Text>

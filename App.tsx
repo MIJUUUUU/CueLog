@@ -438,7 +438,11 @@ function Cuelog() {
         />
       )}
       {!!message && !modal && (
-        <View accessibilityLiveRegion="polite" style={styles.toast}>
+        <View
+          accessibilityLiveRegion="polite"
+          // During rehearsal the bottom holds the controls and shortcut hint, so show it under the header instead.
+          style={[styles.toast, live ? styles.toastTop : styles.toastBottom]}
+        >
           <Text style={{ color: '#fff', fontSize: 14, lineHeight: 20 }}>{message}</Text>
         </View>
       )}
@@ -509,7 +513,6 @@ const styles = StyleSheet.create({
   toast: {
     position: 'absolute',
     alignSelf: 'center',
-    bottom: 24,
     maxWidth: '90%',
     minHeight: 44,
     justifyContent: 'center',
@@ -518,4 +521,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 12,
   },
+  toastBottom: { bottom: 24 },
+  toastTop: { top: 76 },
 });
