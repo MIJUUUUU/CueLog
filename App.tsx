@@ -1,5 +1,15 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AppHeader from './src/components/AppHeader';
@@ -70,6 +80,8 @@ function Cuelog() {
   const deck = decks.find((d) => d.id === active);
   const page = deck?.pages[pageIndex];
   const live = isLive(screen);
+  // On wide screens every screen fills the window; only inner areas (script, lists) scroll.
+  const fit = wide;
   const fontSize = deck?.scriptFontSize ?? SCRIPT_FONT.default;
   const snap = clock.current?.snapshot() || { times: {}, total: 0 };
   const running = !!clock.current?.running;
@@ -313,14 +325,12 @@ function Cuelog() {
           <Button onPress={store.reload}>다시 시도</Button>
         </View>
       )}
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.content, { paddingHorizontal: wide ? 48 : 20 }]}
-      >
+      <Body fit={fit} style={[fit ? styles.fitContent : styles.content, { paddingHorizontal: wide ? 48 : 20 }]}>
         {screen === 'home' && (
           <HomeScreen
             decks={decks}
             wide={wide}
+            fit={fit}
             disabled={store.loadFailed}
             onCreate={() => {
               setTitle('');
@@ -343,6 +353,7 @@ function Cuelog() {
             mode={screen}
             wide={wide}
             width={width}
+            fit={fit}
             fontSize={fontSize}
             formatOpen={formatOpen}
             leaving={leaving}
@@ -378,6 +389,7 @@ function Cuelog() {
             mode={screen}
             wide={wide}
             width={width}
+            fit={fit}
             fontSize={fontSize}
             scriptOnly={scriptOnly}
             showTimer={showTimer}
@@ -404,11 +416,12 @@ function Cuelog() {
             deck={deck}
             result={result}
             wide={wide}
+            fit={fit}
             onBack={() => setScreen(deck.status === 'ready' ? 'ready' : 'editor')}
             onRetry={() => start(result.mode === 'present' ? 'present' : 'practice')}
           />
         )}
-      </ScrollView>
+      </Body>
       {(screen === 'editor' || screen === 'ready') && deck && (
         <PageDrawer
           open={pagePanelOpen && !leaving}
@@ -477,10 +490,21 @@ function Cuelog() {
   );
 }
 
+/** Page container: scrolls normally, or (fit) fills the window without scrolling. */
+function Body({ fit, style, children }: { fit: boolean; style: StyleProp<ViewStyle>; children: React.ReactNode }) {
+  if (fit) return <View style={style}>{children}</View>;
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={style}>
+      {children}
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.surface },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   content: { width: '100%', maxWidth: 1200, alignSelf: 'center', paddingTop: 32, paddingBottom: 64, flexGrow: 1 },
+  fitContent: { flex: 1, minHeight: 0, width: '100%', maxWidth: 1200, alignSelf: 'center', paddingVertical: 20 },
   notice: { padding: 20, backgroundColor: '#FFF4E5', gap: 12 },
   toast: {
     position: 'absolute',

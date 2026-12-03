@@ -11,6 +11,8 @@ type Props = {
   deck: Deck;
   page: Page;
   wide: boolean;
+  /** Fitted to the window: take whatever height is left instead of a fixed minimum. */
+  fit?: boolean;
   /** Show the "add a PDF" prompt when there is no PDF yet (editor only). */
   canUpload?: boolean;
   importing?: boolean;
@@ -19,13 +21,13 @@ type Props = {
 };
 
 /** Left half of the work sheet: the PDF page, an upload prompt, or a placeholder for script-only pages. */
-export default function SlidePane({ deck, page, wide, canUpload, importing, onRequestPdf, onCount }: Props) {
+export default function SlidePane({ deck, page, wide, fit, canUpload, importing, onRequestPdf, onCount }: Props) {
   return (
-    <View style={{ flex: 1, minHeight: wide ? 420 : 300, justifyContent: 'center' }}>
+    <View style={{ flex: 1, minHeight: fit ? 0 : wide ? 420 : 300, justifyContent: 'center' }}>
       {deck.pdf && page.pdfPage ? (
         <PdfView uri={deck.pdf} page={page.pdfPage} onCount={onCount} />
       ) : canUpload && !deck.pdf ? (
-        <View style={styles.uploadArea}>
+        <View style={[styles.uploadArea, fit && styles.uploadAreaFit]}>
           <Icon name="upload" size={32} color={c.primary} />
           <Text style={s.h2}>발표 PDF를 넣어주세요</Text>
           <Text style={[s.muted, { textAlign: 'center' }]}>
@@ -49,4 +51,5 @@ export default function SlidePane({ deck, page, wide, canUpload, importing, onRe
 
 const styles = StyleSheet.create({
   uploadArea: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, padding: 28, minHeight: 380 },
+  uploadAreaFit: { minHeight: 0, gap: 14, padding: 20 },
 });

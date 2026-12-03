@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import FitScroll from '../components/FitScroll';
 import ScriptReader from '../components/ScriptReader';
 import SlidePane from '../components/SlidePane';
-import { Button, Icon, IconButton, s } from '../components/ui';
+import { Button, Dialog, Icon, IconButton, s } from '../components/ui';
 import { Annotation, Deck, formatTime, Page, Session } from '../core/model';
 import { theme } from '../theme';
 import { RehearsalMode, SCRIPT_FONT } from './types';
@@ -18,6 +19,8 @@ type Props = {
   mode: 'editor' | 'ready';
   wide: boolean;
   width: number;
+  /** Fill the window without page scroll; only the script area scrolls. */
+  fit: boolean;
   fontSize: number;
   formatOpen: boolean;
   leaving: boolean;
@@ -37,11 +40,13 @@ type Props = {
 };
 
 export default function WorkspaceScreen(props: Props) {
-  const { deck, page, pageIndex, mode, wide, width, fontSize } = props;
+  const { deck, page, pageIndex, mode, wide, width, fit, fontSize } = props;
   const editing = mode === 'editor';
   const written = deck.pages.filter((p) => p.script.trim()).length;
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const hasHistory = !editing && deck.sessions.length > 0;
   return (
-    <View style={{ gap: 20 }}>
+    <View style={fit ? styles.fitRoot : { gap: 20 }}>
       <View style={[s.row, { flexWrap: 'wrap' }]}>
         <View style={[s.actions, { flex: 1, minWidth: 200 }]}>
           <IconButton name="menu" label="페이지 목록" onPress={props.onTogglePages} />
@@ -62,6 +67,16 @@ export default function WorkspaceScreen(props: Props) {
             </>
           ) : (
             <>
+              {fit && hasHistory && (
+                <Button
+                  variant="ghost"
+                  icon="clock"
+                  accessibilityLabel="연습 기록"
+                  onPress={() => setHistoryOpen(true)}
+                >
+                  연습 기록 {deck.sessions.length}
+                </Button>
+              )}
               <Button icon="edit-3" onPress={props.onEdit}>
                 수정
               </Button>
@@ -75,7 +90,7 @@ export default function WorkspaceScreen(props: Props) {
           )}
         </View>
       </View>
-      <View style={[shared.workSheet, workSheetLayout(wide, width)]}>
+      <View style={[shared.workSheet, workSheetLayout(wide, width, fit)]}>
         <View style={[shared.sheetHalf, wide && shared.sheetDivider]}>
           <View style={shared.sheetHeading}>
             <Text style={s.label}>발표 자료</Text>
@@ -93,6 +108,7 @@ export default function WorkspaceScreen(props: Props) {
             deck={deck}
             page={page}
             wide={wide}
+            fit={fit}
             canUpload={editing}
             importing={props.importing}
             onRequestPdf={props.onRequestPdf}
@@ -107,7 +123,7 @@ export default function WorkspaceScreen(props: Props) {
             onToggle={props.onToggleFormat}
             onChangeFontSize={props.onChangeFontSize}
           />
-          <View style={{ padding: wide ? 28 : 20, gap: 20, flex: 1 }}>
+          <FitScroll fit={fit} style={{ padding: wide ? 28 : 20, gap: 20 }}>
             {editing ? (
               <>
                 <TextInput
@@ -119,7 +135,7 @@ export default function WorkspaceScreen(props: Props) {
                   placeholderTextColor="#7B8799"
                   value={page.script}
                   onChangeText={props.onChangeScript}
-                  style={[styles.scriptInput, { fontSize, lineHeight: fontSize * 1.75 }]}
+                  style={[styles.scriptInput, fit && styles.scriptInputFit, { fontSize, lineHeight: fontSize * 1.75 }]}
                 />
                 {!!page.annotations?.length && (
                   <Text style={s.muted}>
@@ -144,10 +160,24 @@ export default function WorkspaceScreen(props: Props) {
                 )}
               </>
             )}
-          </View>
+          </FitScroll>
         </View>
       </View>
-      {!editing && !!deck.sessions.length && <SessionList deck={deck} onOpen={props.onOpenSession} />}
+      {hasHistory && !fit && (
+        <View style={{ gap: 12, marginTop: 16 }}>
+          <Text style={s.h2}>연습 기록</Text>
+          <SessionList deck={deck} onOpen={props.onOpenSession} />
+        </View>
+      )}
+      <Dialog visible={historyOpen} title="연습 기록" onClose={() => setHistoryOpen(false)}>
+        <SessionList
+          deck={deck}
+          onOpen={(session) => {
+            setHistoryOpen(false);
+            props.onOpenSession(session);
+          }}
+        />
+      </Dialog>
     </View>
   );
 }
@@ -207,8 +237,7 @@ function ScriptHeading({
 
 function SessionList({ deck, onOpen }: { deck: Deck; onOpen: (session: Session) => void }) {
   return (
-    <View style={{ gap: 12, marginTop: 16 }}>
-      <Text style={s.h2}>연습 기록</Text>
+    <View style={{ gap: 12 }}>
       {deck.sessions.slice(0, 6).map((session) => (
         <Pressable key={session.id} accessibilityRole="button" onPress={() => onOpen(session)} style={shared.listRow}>
           <Icon name="clock" />
@@ -229,7 +258,9 @@ function SessionList({ deck, onOpen }: { deck: Deck; onOpen: (session: Session) 
 }
 
 const styles = StyleSheet.create({
+  fitRoot: { flex: 1, minHeight: 0, gap: 16 },
   scriptInput: { flex: 1, minHeight: 380, color: c.text, padding: 8 },
+  scriptInputFit: { minHeight: 0 },
   formatHeader: { position: 'relative', zIndex: 10 },
   formatPanel: {
     position: 'absolute',

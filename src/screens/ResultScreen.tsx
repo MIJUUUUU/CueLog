@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
+import FitScroll from '../components/FitScroll';
 import { Button, s } from '../components/ui';
 import { Deck, formatTime, previousSession, Session } from '../core/model';
 import { theme } from '../theme';
@@ -12,16 +13,18 @@ type Props = {
   deck: Deck;
   result: Session;
   wide: boolean;
+  /** Fill the window without page scroll; the page table scrolls instead. */
+  fit: boolean;
   onBack: () => void;
   onRetry: () => void;
 };
 
-export default function ResultScreen({ deck, result, wide, onBack, onRetry }: Props) {
+export default function ResultScreen({ deck, result, wide, fit, onBack, onRetry }: Props) {
   const previous = previousSession(deck, result);
   const isCurrent = result.version === deck.version;
   const difference = previous ? result.total - previous.total : 0;
   return (
-    <View style={{ gap: 24 }}>
+    <View style={fit ? { flex: 1, minHeight: 0, gap: 20 } : { gap: 24 }}>
       <View style={s.row}>
         <View style={{ gap: 8 }}>
           <Text style={[s.label, { color: c.primary }]}>REHEARSAL COMPLETE</Text>
@@ -59,34 +62,36 @@ export default function ResultScreen({ deck, result, wide, onBack, onRetry }: Pr
           <Text style={s.muted}>체크한 페이지부터 돌아보세요.</Text>
         </View>
       </View>
-      <View style={[s.panel, { padding: 0, overflow: 'hidden' }]}>
+      <View style={[s.panel, { padding: 0, overflow: 'hidden' }, fit && { flexShrink: 1, minHeight: 0 }]}>
         <View style={[s.row, styles.tableHead]}>
           <Text style={[s.label, { flex: 1 }]}>페이지</Text>
           <Text style={[s.label, styles.cell]}>지난 회차</Text>
           <Text style={[s.label, styles.cell]}>이번 회차</Text>
         </View>
-        {Object.entries(result.times).map(([id, time], i) => {
-          const page = deck.pages.find((p) => p.id === id);
-          const checks = result.checks.filter((check) => check.pageId === id);
-          return (
-            <View key={id} style={[s.row, styles.tableRow]}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={s.body}>
-                  {result.pageTitles?.[id] || (isCurrent ? page?.title || `${i + 1}쪽` : `기록 페이지 ${i + 1}`)}
-                </Text>
-                {checks.length > 0 && (
-                  <Text style={{ color: c.primary, fontSize: 14 }}>
-                    체크 {checks.map((check) => formatTime(check.at)).join(', ')}
+        <FitScroll fit={fit} fill={false}>
+          {Object.entries(result.times).map(([id, time], i) => {
+            const page = deck.pages.find((p) => p.id === id);
+            const checks = result.checks.filter((check) => check.pageId === id);
+            return (
+              <View key={id} style={[s.row, styles.tableRow]}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={s.body}>
+                    {result.pageTitles?.[id] || (isCurrent ? page?.title || `${i + 1}쪽` : `기록 페이지 ${i + 1}`)}
                   </Text>
-                )}
+                  {checks.length > 0 && (
+                    <Text style={{ color: c.primary, fontSize: 14 }}>
+                      체크 {checks.map((check) => formatTime(check.at)).join(', ')}
+                    </Text>
+                  )}
+                </View>
+                <Text style={[s.muted, styles.cell]}>
+                  {previous?.times[id] != null ? formatTime(previous.times[id]) : '—'}
+                </Text>
+                <Text style={[s.body, styles.cell]}>{formatTime(time)}</Text>
               </View>
-              <Text style={[s.muted, styles.cell]}>
-                {previous?.times[id] != null ? formatTime(previous.times[id]) : '—'}
-              </Text>
-              <Text style={[s.body, styles.cell]}>{formatTime(time)}</Text>
-            </View>
-          );
-        })}
+            );
+          })}
+        </FitScroll>
       </View>
       <View style={[s.actions, { justifyContent: 'flex-end' }]}>
         <Button onPress={onBack}>대본으로 돌아가기</Button>

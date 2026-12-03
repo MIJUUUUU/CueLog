@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform, Text, View } from 'react-native';
+import FitScroll from '../components/FitScroll';
 import ScriptReader from '../components/ScriptReader';
 import SlidePane from '../components/SlidePane';
 import { Button, s } from '../components/ui';
@@ -17,6 +18,8 @@ type Props = {
   mode: RehearsalMode;
   wide: boolean;
   width: number;
+  /** Fill the window without page scroll; only the script area scrolls. */
+  fit: boolean;
   fontSize: number;
   scriptOnly: boolean;
   showTimer: boolean;
@@ -32,11 +35,11 @@ type Props = {
 };
 
 export default function RehearsalScreen(props: Props) {
-  const { deck, page, pageIndex, mode, wide, width, total, running } = props;
+  const { deck, page, pageIndex, mode, wide, width, fit, total, running } = props;
   const practice = mode === 'practice';
   const overTarget = practice && total > deck.target * 1000;
   return (
-    <View style={{ gap: 24 }}>
+    <View style={fit ? { flex: 1, minHeight: 0, gap: 16 } : { gap: 24 }}>
       <View style={[s.row, { flexWrap: 'wrap' }]}>
         <View style={{ gap: 6 }}>
           <Text style={s.h2}>{deck.title}</Text>
@@ -54,7 +57,7 @@ export default function RehearsalScreen(props: Props) {
           </View>
         )}
       </View>
-      <View style={[shared.workSheet, workSheetLayout(wide, width)]}>
+      <View style={[shared.workSheet, workSheetLayout(wide, width, fit)]}>
         {!props.scriptOnly && (
           <View style={[shared.sheetHalf, wide && shared.sheetDivider]}>
             <View style={shared.sheetHeading}>
@@ -63,7 +66,7 @@ export default function RehearsalScreen(props: Props) {
                 {pageIndex + 1} / {deck.pages.length}
               </Text>
             </View>
-            <SlidePane deck={deck} page={page} wide={wide} onCount={props.onCountPdf} />
+            <SlidePane deck={deck} page={page} wide={wide} fit={fit} onCount={props.onCountPdf} />
           </View>
         )}
         <View style={shared.sheetHalf}>
@@ -71,14 +74,14 @@ export default function RehearsalScreen(props: Props) {
             <Text style={s.label}>발표 대본</Text>
             <Text style={s.muted}>읽기 전용</Text>
           </View>
-          <View style={{ padding: 28, gap: 20 }}>
+          <FitScroll fit={fit} style={{ padding: 28, gap: 20 }}>
             <ScriptReader key={page.id} text={page.script} annotations={page.annotations} fontSize={props.fontSize} />
             {!!page.note && (
               <View style={shared.note}>
                 <Text style={s.muted}>{page.note}</Text>
               </View>
             )}
-          </View>
+          </FitScroll>
         </View>
       </View>
       <View style={[s.panel, s.row, { flexWrap: 'wrap', padding: 16 }]}>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import FitScroll from '../components/FitScroll';
 import { Button, Icon, s } from '../components/ui';
 import { Deck } from '../core/model';
 import { theme } from '../theme';
@@ -11,16 +12,18 @@ const mascot = require('../../assets/brand/cuelog-mascot-v1.png');
 type Props = {
   decks: Deck[];
   wide: boolean;
+  /** Fill the window without page scroll; the deck list scrolls instead. */
+  fit: boolean;
   disabled: boolean;
   onCreate: () => void;
   onExample: () => void;
   onOpen: (deck: Deck) => void;
 };
 
-export default function HomeScreen({ decks, wide, disabled, onCreate, onExample, onOpen }: Props) {
+export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExample, onOpen }: Props) {
   const sorted = [...decks].sort((a, b) => b.updated.localeCompare(a.updated));
   return (
-    <View style={{ gap: 28 }}>
+    <View style={fit ? { flex: 1, minHeight: 0, gap: 28 } : { gap: 28 }}>
       <View style={[styles.hero, { flexDirection: wide ? 'row' : 'column', paddingVertical: wide ? 38 : 18 }]}>
         <View style={{ flex: 1, gap: 16, justifyContent: 'center' }}>
           <Text style={[s.h1, { fontSize: wide ? 30 : 26, lineHeight: wide ? 40 : 36 }]}>발표 준비를 한곳에서.</Text>
@@ -57,7 +60,7 @@ export default function HomeScreen({ decks, wide, disabled, onCreate, onExample,
           </Text>
         </View>
       ) : (
-        <View style={{ gap: 12 }}>
+        <FitScroll fit={fit} fill={false} style={{ gap: 12 }}>
           {sorted.map((d) => (
             <Pressable
               key={d.id}
@@ -77,7 +80,7 @@ export default function HomeScreen({ decks, wide, disabled, onCreate, onExample,
               <Icon name="chevron-right" />
             </Pressable>
           ))}
-        </View>
+        </FitScroll>
       )}
     </View>
   );

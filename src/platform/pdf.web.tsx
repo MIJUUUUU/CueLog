@@ -63,6 +63,8 @@ export function PdfView({ uri, page, onCount }: { uri: string; page: number; onC
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const [ratio, setRatio] = useState(0); // page width / height
   useEffect(() => {
     let alive = true;
     let render: any;
@@ -79,6 +81,7 @@ export function PdfView({ uri, page, onCount }: { uri: string; page: number; onC
         const el = canvas.current;
         el.width = viewport.width;
         el.height = viewport.height;
+        setRatio(viewport.width / viewport.height);
         render = pdfPage.render({ canvas: el, canvasContext: el.getContext('2d')!, viewport });
         await render.promise;
         if (alive) setBusy(false);
@@ -94,8 +97,21 @@ export function PdfView({ uri, page, onCount }: { uri: string; page: number; onC
       render?.cancel();
     };
   }, [uri, page]);
+  // Largest size that keeps the page ratio and fits inside the pane (no cropping, no page scroll).
+  const fitted =
+    ratio && box.width && box.height
+      ? box.width / box.height > ratio
+        ? { width: box.height * ratio, height: box.height }
+        : { width: box.width, height: box.width / ratio }
+      : null;
   return (
-    <View style={{ flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+    <View
+      style={{ flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', padding: 12 }}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        setBox({ width: Math.max(0, width - 24), height: Math.max(0, height - 24) });
+      }}
+    >
       {busy && <ActivityIndicator />}
       {error ? (
         <Text style={s.muted}>{error}</Text>
@@ -105,11 +121,7 @@ export function PdfView({ uri, page, onCount }: { uri: string; page: number; onC
           aria-label={`발표 자료 ${page}쪽`}
           style={{
             display: busy ? 'none' : 'block',
-            maxWidth: '100%',
-            maxHeight: 540,
-            objectFit: 'contain',
-            width: '100%',
-            height: 'auto',
+            ...(fitted ? { width: fitted.width, height: fitted.height } : { width: '100%', height: 'auto' }),
           }}
         />
       )}
