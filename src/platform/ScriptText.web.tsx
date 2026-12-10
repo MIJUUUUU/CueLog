@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { ScriptSelection, SelectionAnchor } from '../core/selection';
 import { Annotation } from '../core/model';
-import { highlightColors, segments } from '../core/annotations';
+import { highlightColors, segments, textColors } from '../core/annotations';
 export type ScriptTextProps = {
   text: string;
   annotations: Annotation[];
@@ -58,6 +58,7 @@ export default function ScriptText({ text, annotations, fontSize, onSelect, onAn
             part.annotation
               ? {
                   backgroundColor: highlightColors[part.annotation.color],
+                  color: part.annotation.textColor ? textColors[part.annotation.textColor] : undefined,
                   fontWeight: part.annotation.bold ? 700 : 400,
                   fontSize: fontSize * (part.annotation.size || 1),
                   textDecoration: part.annotation.underline ? 'underline' : undefined,

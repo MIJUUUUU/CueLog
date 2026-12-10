@@ -9,7 +9,7 @@ export default function SelectionTools({
   onClose: () => void;
 }) {
   return (
-    <View style={{ borderWidth: 1, borderColor: '#E5E8EB', borderRadius: 14, backgroundColor: '#fff' }}>
+    <View style={{ borderWidth: 1, borderColor: '#E5E8EB', borderRadius: 26, backgroundColor: '#fff' }}>
       {children}
     </View>
   );

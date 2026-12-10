@@ -226,7 +226,7 @@ function ScriptHeading({
           </View>
           {showHint && (
             <Text style={[s.muted, { fontSize: 12, lineHeight: 18 }]}>
-              문장을 드래그하면 굵게·메모 등 자세한 서식도 보여요.
+              이 창을 연 채로 문장을 드래그하면 형광펜·굵게·메모도 쓸 수 있어요.
             </Text>
           )}
         </View>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { ScriptSelection, SelectionAnchor } from '../core/selection';
 import { Annotation } from '../core/model';
-import { highlightColors, segments } from '../core/annotations';
+import { highlightColors, segments, textColors } from '../core/annotations';
 import { Button, s } from '../components/ui';
 export type ScriptTextProps = {
   text: string;
@@ -53,6 +53,7 @@ export default function ScriptText({ text, annotations, fontSize, onSelect, onAn
                 part.annotation
                   ? {
                       backgroundColor: highlightColors[part.annotation.color],
+                      color: part.annotation.textColor ? textColors[part.annotation.textColor] : undefined,
                       fontWeight: part.annotation.bold ? '700' : '400',
                       fontSize: fontSize * (part.annotation.size || 1),
                       textDecorationLine: part.annotation.underline || part.annotation.memo ? 'underline' : 'none',

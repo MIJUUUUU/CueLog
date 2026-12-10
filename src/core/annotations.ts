@@ -1,5 +1,14 @@
 import { Annotation } from './model';
 export const highlightColors = { yellow: '#FFF0A6', blue: '#D8E9FF', pink: '#FCE0ED', none: 'transparent' };
+export const textColors = { red: '#E5484D', blue: '#2563EB', green: '#16A34A' };
+/** Range for a marked word's font size, typed in the selection toolbar. */
+export const MARK_FONT = { min: 14, max: 40 };
+/** Turn a typed size into the stored ratio against the script's base size. undefined = same as base. */
+export function sizeRatio(typed: number, base: number): number | undefined {
+  if (!Number.isFinite(typed)) return undefined;
+  const px = Math.round(Math.min(MARK_FONT.max, Math.max(MARK_FONT.min, typed)));
+  return px === base ? undefined : px / base;
+}
 export function segments(text: string, annotations: Annotation[]) {
   const valid = annotations.filter(
     (a) => a.start >= 0 && a.end <= text.length && a.start < a.end && text.slice(a.start, a.end) === a.quote,

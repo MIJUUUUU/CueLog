@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Annotation, uid } from '../core/model';
-import { highlightColors } from '../core/annotations';
+import { highlightColors, MARK_FONT, sizeRatio, textColors } from '../core/annotations';
 import { ScriptSelection } from '../core/selection';
 import ScriptText from '../platform/ScriptText';
 import SelectionTools from '../platform/SelectionTools';
@@ -30,10 +30,10 @@ function Tool({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed, hovered }: any) => ({
-        minWidth: 44,
-        height: 44,
-        paddingHorizontal: 10,
-        borderRadius: 8,
+        minWidth: 40,
+        height: 40,
+        paddingHorizontal: 8,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: active ? '#EFF6FF' : pressed || hovered ? '#F2F4F6' : 'transparent',
@@ -62,6 +62,17 @@ export default function ScriptReader({
   const [memo, setMemo] = useState('');
   const [showMemo, setShowMemo] = useState(false);
   const current = annotations.find((a) => a.id === annotationId);
+  const shownSize = String(Math.round(fontSize * (current?.size || 1)));
+  const [sizeText, setSizeText] = useState(shownSize);
+  useEffect(() => setSizeText(shownSize), [shownSize, selection]);
+  function commitSize() {
+    if (!selection) return;
+    if (!sizeText) return setSizeText(shownSize);
+    const size = sizeRatio(Number(sizeText), fontSize);
+    // Clamped or unchanged: just show the real value again.
+    setSizeText(String(Math.round(fontSize * (size || 1))));
+    if (size !== (current?.size || undefined)) apply({ size });
+  }
   function close() {
     setSelection(null);
     setShowMemo(false);
@@ -111,76 +122,67 @@ export default function ScriptReader({
       )}
       {selection && (
         <SelectionTools anchor={selection.anchor} onClose={close}>
-          <View style={{ padding: 6, gap: 6, maxWidth: 400 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+          <View style={{ padding: 4, gap: 6, maxWidth: 560 }}>
+            <View style={styles.pill}>
               {onChange && (
                 <>
-                  {(['yellow', 'blue'] as const).map((color) => (
+                  {(Object.keys(textColors) as (keyof typeof textColors)[]).map((color) => (
                     <Tool
                       key={color}
-                      label={`${{ yellow: '노랑', blue: '파랑' }[color]} 형광펜`}
-                      active={current?.color === color}
-                      onPress={() => apply({ color: current?.color === color ? 'none' : color })}
+                      label={`글자 ${{ red: '빨강', blue: '파랑', green: '초록' }[color]}`}
+                      active={current?.textColor === color}
+                      onPress={() => apply({ textColor: current?.textColor === color ? undefined : color })}
                     >
                       <View
-                        style={{
-                          width: 20,
-                          height: 20,
-                          borderRadius: 10,
-                          backgroundColor: highlightColors[color],
-                          borderWidth: 1,
-                          borderColor: '#B7BFCA',
-                        }}
+                        style={[
+                          styles.dot,
+                          { backgroundColor: textColors[color] },
+                          current?.textColor === color && styles.dotActive,
+                        ]}
                       />
                     </Tool>
                   ))}
-                  <Tool
-                    label="선택한 문장 밑줄"
-                    icon="underline"
-                    active={!!current?.underline}
-                    onPress={() => apply({ underline: !current?.underline })}
+                  <View style={styles.divider} />
+                  <Text style={styles.sizeLabel}>크기</Text>
+                  <TextInput
+                    accessibilityLabel={`선택한 글자 크기 (${MARK_FONT.min}~${MARK_FONT.max})`}
+                    inputMode="numeric"
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    selectTextOnFocus
+                    value={sizeText}
+                    onChangeText={(v) => setSizeText(v.replace(/[^0-9]/g, ''))}
+                    onSubmitEditing={commitSize}
+                    onBlur={commitSize}
+                    style={styles.sizeInput}
                   />
                   {advancedOpen && (
                     <>
-                      <View
-                        style={{ height: 24, width: 1, backgroundColor: theme.colors.border, marginHorizontal: 4 }}
-                      />
+                      <View style={styles.divider} />
+                      {(['yellow', 'blue', 'pink'] as const).map((color) => (
+                        <Tool
+                          key={color}
+                          label={`${{ yellow: '노랑', blue: '파랑', pink: '분홍' }[color]} 형광펜`}
+                          active={current?.color === color}
+                          onPress={() => apply({ color: current?.color === color ? 'none' : color })}
+                        >
+                          <View
+                            style={[styles.dot, styles.highlightDot, { backgroundColor: highlightColors[color] }]}
+                          />
+                        </Tool>
+                      ))}
                       <Tool
-                        label="분홍 형광펜"
-                        active={current?.color === 'pink'}
-                        onPress={() => apply({ color: current?.color === 'pink' ? 'none' : 'pink' })}
-                      >
-                        <View
-                          style={{
-                            width: 20,
-                            height: 20,
-                            borderRadius: 10,
-                            backgroundColor: highlightColors.pink,
-                            borderWidth: 1,
-                            borderColor: '#B7BFCA',
-                          }}
-                        />
-                      </Tool>
+                        label="선택한 문장 밑줄"
+                        icon="underline"
+                        active={!!current?.underline}
+                        onPress={() => apply({ underline: !current?.underline })}
+                      />
                       <Tool
                         label="선택한 글자 굵게"
                         icon="bold"
                         active={!!current?.bold}
                         onPress={() => apply({ bold: !current?.bold })}
                       />
-                      <Tool
-                        label="선택한 글자 작게"
-                        disabled={(current?.size || 1) <= 0.8}
-                        onPress={() => apply({ size: Math.max(0.8, Number(((current?.size || 1) - 0.1).toFixed(1))) })}
-                      >
-                        <Text style={{ fontSize: 14, color: theme.colors.text }}>A−</Text>
-                      </Tool>
-                      <Tool
-                        label="선택한 글자 크게"
-                        disabled={(current?.size || 1) >= 1.5}
-                        onPress={() => apply({ size: Math.min(1.5, Number(((current?.size || 1) + 0.1).toFixed(1))) })}
-                      >
-                        <Text style={{ fontSize: 17, color: theme.colors.text }}>A+</Text>
-                      </Tool>
                       <Tool
                         label="문장 메모"
                         icon="message-square"
@@ -261,3 +263,29 @@ export default function ScriptReader({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  pill: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 2, paddingHorizontal: 6 },
+  dot: { width: 20, height: 20, borderRadius: 10 },
+  dotActive: {
+    borderWidth: 3,
+    borderColor: '#fff',
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#B7BFCA',
+  } as any,
+  highlightDot: { borderWidth: 1, borderColor: '#B7BFCA' },
+  divider: { height: 22, width: 1, backgroundColor: theme.colors.border, marginHorizontal: 6 },
+  sizeLabel: { fontSize: 13, color: theme.colors.muted, marginRight: 6 },
+  sizeInput: {
+    width: 44,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.secondary,
+    textAlign: 'center',
+    fontSize: 15,
+    color: theme.colors.text,
+    fontVariant: ['tabular-nums'],
+    marginRight: 4,
+  },
+});

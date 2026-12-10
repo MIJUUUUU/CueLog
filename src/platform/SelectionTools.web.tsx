@@ -60,7 +60,7 @@ export default function SelectionTools({
         overflowY: 'auto',
         background: '#fff',
         border: '1px solid #E5E8EB',
-        borderRadius: 14,
+        borderRadius: 26,
         boxShadow: '0 8px 30px rgba(25,31,40,.16)',
       }}
       onPointerDown={(e) => {

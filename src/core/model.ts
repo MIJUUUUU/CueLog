@@ -8,6 +8,8 @@ export type Annotation = {
   bold?: boolean;
   underline?: boolean;
   size?: number;
+  /** Text color of the marked words (drag-select toolbar). */
+  textColor?: 'red' | 'blue' | 'green';
 };
 export type Page = {
   id: string;
