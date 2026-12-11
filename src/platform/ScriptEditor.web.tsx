@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { isPlain, MarkStyle, Run, runs, styleKey } from '../core/annotations';
-import { theme } from '../theme';
+import { inkColor, markBackground, theme } from '../theme';
 import { FORMAT_BAR_ID, ScriptEditorProps, shortcutOf, TextRange } from './scriptEditorTypes';
 
 const PLAIN_KEY = styleKey({});
@@ -22,12 +22,16 @@ export default function ScriptEditor({
   onChangeText,
   onSelect,
   onShortcut,
+  onUndo,
+  onRedo,
 }: ScriptEditorProps) {
   const root = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
   const lastSelection = useRef<TextRange | null>(null);
   const shortcut = useRef(onShortcut);
   shortcut.current = onShortcut;
+  const history = useRef({ onUndo, onRedo });
+  history.current = { onUndo, onRedo };
   const [tick, recheck] = useReducer((x: number) => x + 1, 0);
   const pieces = useMemo(() => runs(text, annotations), [text, annotations]);
 
@@ -35,9 +39,11 @@ export default function ScriptEditor({
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || composing.current) return;
-    if (matches(el, pieces, text, fontSize)) return;
+    // Read-only shows each memo as a small sticky note after its text; while writing only the dotted line shows.
+    const notes = !editable;
+    if (matches(el, pieces, text, fontSize, notes)) return;
     const caret = currentRange(el) ?? (document.activeElement?.tagName === 'INPUT' ? null : lastSelection.current);
-    build(el, pieces, text, fontSize);
+    build(el, pieces, text, fontSize, notes);
     if (caret && (document.activeElement === el || !editable)) setRange(el, caret);
   }, [pieces, text, fontSize, tick, editable]);
 
@@ -61,6 +67,16 @@ export default function ScriptEditor({
     };
     // Format shortcuts work whenever text inside the script is selected (also read-only, which never has focus).
     const onKeyDown = (e: KeyboardEvent) => {
+      // Undo / redo use our own history (the browser's would fight with the rebuilt marks).
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (key === 'z' || (key === 'y' && e.ctrlKey))) {
+        const anchor = window.getSelection()?.anchorNode;
+        if (!root.current || !anchor || !root.current.contains(anchor)) return;
+        e.preventDefault();
+        if (key === 'y' || e.shiftKey) history.current.onRedo?.();
+        else history.current.onUndo?.();
+        return;
+      }
       const format = shortcutOf(e);
       const el = root.current;
       const selection = window.getSelection();
@@ -131,6 +147,15 @@ export default function ScriptEditor({
           caretColor: theme.colors.text,
         }}
         onInput={() => emit()}
+        onBeforeInput={(e) => {
+          // Edit menu → Undo/Redo also goes through our history.
+          const type = (e.nativeEvent as InputEvent).inputType;
+          if (type === 'historyUndo' || type === 'historyRedo') {
+            e.preventDefault();
+            if (type === 'historyUndo') onUndo?.();
+            else onRedo?.();
+          }
+        }}
         onCompositionStart={() => (composing.current = true)}
         onCompositionEnd={() => {
           composing.current = false;
@@ -181,8 +206,8 @@ function surface(fontSize: number): React.CSSProperties {
 export function markCss(style: MarkStyle, fontSize: number): Partial<CSSStyleDeclaration> {
   const lines = [style.underline && 'underline', style.strike && 'line-through'].filter(Boolean).join(' ');
   return {
-    backgroundColor: style.color ? theme.marks[style.color] : '',
-    color: style.textColor ? theme.ink[style.textColor] : '',
+    backgroundColor: style.color ? markBackground(style.color) : '',
+    color: style.textColor ? inkColor(style.textColor) : '',
     fontWeight: style.bold ? '700' : '',
     fontSize: style.size ? `${Math.round(fontSize * style.size)}px` : '',
     textDecoration: lines,
@@ -194,15 +219,43 @@ export function markCss(style: MarkStyle, fontSize: number): Partial<CSSStyleDec
 
 // ---- DOM helpers ----
 
+/** Sticky-note look for memos (read-only). Shared with the rehearsal view through the `cuelog-note` class. */
+export const NOTE_CSS = `
+[data-note]::after, .cuelog-note {
+  content: attr(data-note);
+  display: inline-block;
+  margin: 0 4px 0 6px;
+  padding: 1px 8px 2px;
+  border-radius: 4px 4px 4px 0;
+  background: ${theme.colors.note};
+  color: ${theme.colors.noteText};
+  font-size: 0.68em;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: 0.15em;
+  text-decoration: none;
+  white-space: normal;
+  max-width: 100%;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+}
+[data-note]::before { content: none; }
+`;
+if (typeof document !== 'undefined' && !document.getElementById('cuelog-note-style')) {
+  const style = document.createElement('style');
+  style.id = 'cuelog-note-style';
+  style.textContent = NOTE_CSS;
+  document.head.appendChild(style);
+}
+
 const isEnd = (n: Node) => n.nodeName === 'BR' && (n as HTMLElement).dataset.end === '1';
 const needsEnd = (text: string) => !text || text.endsWith('\n');
 
-function build(el: HTMLElement, pieces: Run[], text: string, fontSize: number) {
+function build(el: HTMLElement, pieces: Run[], text: string, fontSize: number, notes: boolean) {
   el.replaceChildren();
-  for (const piece of pieces) {
+  pieces.forEach((piece, i) => {
     if (isPlain(piece.style)) {
       el.appendChild(document.createTextNode(piece.text));
-      continue;
+      return;
     }
     const span = document.createElement('span');
     span.textContent = piece.text;
@@ -212,22 +265,24 @@ function build(el: HTMLElement, pieces: Run[], text: string, fontSize: number) {
     if (piece.style.memo) {
       span.dataset.memo = '1';
       span.title = piece.style.memo;
+      // The note goes after the last piece of the memo's text. A CSS ::after keeps it out of the text itself.
+      if (notes && pieces[i + 1]?.style.memo !== piece.style.memo) span.dataset.note = piece.style.memo;
     }
     Object.assign(span.style, markCss(piece.style, fontSize));
     el.appendChild(span);
-  }
+  });
   // An empty last line needs something to hold its height and the caret.
   if (needsEnd(text)) {
     const br = document.createElement('br');
     br.dataset.end = '1';
     el.appendChild(br);
   }
-  el.dataset.font = String(fontSize);
+  el.dataset.font = `${fontSize}|${notes}`;
 }
 
 /** Does the DOM already show these runs? Text nodes split by the browser count as one piece. */
-function matches(el: HTMLElement, pieces: Run[], text: string, fontSize: number) {
-  if (el.dataset.font !== String(fontSize)) return false;
+function matches(el: HTMLElement, pieces: Run[], text: string, fontSize: number, notes: boolean) {
+  if (el.dataset.font !== `${fontSize}|${notes}`) return false;
   const shown: [string, string][] = [];
   let hasEnd = false;
   for (const node of Array.from(el.childNodes)) {

@@ -3,7 +3,9 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { MARK_FONT, MarkStyle, sizeRatio, StylePatch, textColors } from '../core/annotations';
 import { FORMAT_BAR_ID } from '../platform/scriptEditorTypes';
 import { SCRIPT_FONT } from '../screens/types';
-import { theme } from '../theme';
+import { inkColor, theme } from '../theme';
+import { ColorKind, useRecentColors } from '../hooks/useRecentColors';
+import ColorWheel from '../platform/ColorWheel';
 import { Icon, IconName } from './ui';
 
 const c = theme.colors;
@@ -14,12 +16,44 @@ type Props = {
   /** Style shared by the whole selection, or null when nothing is selected. */
   selected: MarkStyle | null;
   onApply: (patch: StylePatch) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
 };
 
 /** Fixed toolbar between the script heading and the script: highlighter, lines, color, size, memo. */
-export default function FormatBar({ fontSize, selected, onApply }: Props) {
+export default function FormatBar({ fontSize, selected, onApply, canUndo, canRedo, onUndo, onRedo }: Props) {
   const bar = useRef<View>(null);
   const [memoOpen, setMemoOpen] = useState(false);
+  // Which color picker is open: the highlighter's or the text color's (each has its own rainbow button).
+  const [palette, setPalette] = useState<ColorKind | null>(null);
+  const rainbow = (kind: ColorKind) => (
+    <View style={{ position: 'relative', zIndex: palette === kind ? 20 : 0 }}>
+      <Tool
+        label={kind === 'highlight' ? '형광펜 색 더 보기' : '글자 색 더 보기'}
+        active={palette === kind}
+        onPress={() => setPalette((v) => (v === kind ? null : kind))}
+      >
+        <View style={styles.rainbow} />
+      </Tool>
+      {palette === kind && (
+        <ColorPopover
+          kind={kind}
+          style={style}
+          disabled={off}
+          recent={recent[kind]}
+          onClose={() => setPalette(null)}
+          onPick={(color) => {
+            remember(kind, color);
+            if (kind === 'highlight') onApply({ color });
+            else onApply({ textColor: color });
+          }}
+        />
+      )}
+    </View>
+  );
+  const { recent, remember } = useRecentColors();
   const off = !selected;
   const style = selected || {};
   const markSize = Math.round(fontSize * (style.size || 1));
@@ -41,6 +75,16 @@ export default function FormatBar({ fontSize, selected, onApply }: Props) {
   return (
     <View ref={bar} nativeID={FORMAT_BAR_ID} style={styles.wrap}>
       <View style={styles.row}>
+        <Tool label="되돌리기" shortcut={{ key: 'Z' }} icon="corner-up-left" disabled={!canUndo} onPress={onUndo} />
+        <Divider />
+        <Tool
+          label="다시 하기"
+          shortcut={{ key: 'Z', shift: true }}
+          icon="corner-up-right"
+          disabled={!canRedo}
+          onPress={onRedo}
+        />
+        <Gap />
         {(['yellow', 'blue', 'pink'] as const).map((color) => (
           <Tool
             key={color}
@@ -53,6 +97,7 @@ export default function FormatBar({ fontSize, selected, onApply }: Props) {
             <View style={[styles.marker, { backgroundColor: theme.marks[color] }]} />
           </Tool>
         ))}
+        {rainbow('highlight')}
         <Tool
           label="밑줄"
           shortcut={{ key: 'U' }}
@@ -70,7 +115,7 @@ export default function FormatBar({ fontSize, selected, onApply }: Props) {
         >
           <Text style={[styles.glyph, { textDecorationLine: 'line-through' }]}>가</Text>
         </Tool>
-        <Divider />
+        <Gap />
         {(Object.keys(textColors) as (keyof typeof textColors)[]).map((color) => (
           <Tool
             key={color}
@@ -82,6 +127,7 @@ export default function FormatBar({ fontSize, selected, onApply }: Props) {
             <Text style={[styles.glyph, { color: theme.ink[color] }]}>가</Text>
           </Tool>
         ))}
+        {rainbow('text')}
         <Tool
           label="굵게"
           shortcut={{ key: 'B' }}
@@ -91,7 +137,7 @@ export default function FormatBar({ fontSize, selected, onApply }: Props) {
           onPress={() => onApply({ bold: !style.bold })}
         />
         <NumberField
-          label="크기"
+          label=""
           accessibilityLabel={`선택한 글자 크기 (${MARK_FONT.min}~${MARK_FONT.max})`}
           value={off ? null : markSize}
           min={MARK_FONT.min}
@@ -99,7 +145,7 @@ export default function FormatBar({ fontSize, selected, onApply }: Props) {
           disabled={off}
           onCommit={(px) => onApply({ size: sizeRatio(px, fontSize) ?? null })}
         />
-        <Divider />
+        <Gap />
         <Tool
           label="메모"
           icon="message-square"
@@ -179,7 +225,7 @@ export function NumberField({
   }
   return (
     <View style={[styles.field, disabled && { opacity: 0.4 }]}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      {!!label && <Text style={styles.fieldLabel}>{label}</Text>}
       <TextInput
         accessibilityLabel={accessibilityLabel}
         editable={!disabled}
@@ -247,9 +293,106 @@ function Tool({
 }
 
 const Divider = () => <View style={styles.divider} />;
+const Gap = () => <View style={{ width: 4 }} />;
+
+/**
+ * Small window under a rainbow button: a color wheel (applies when you let go) and the 5 most recent colors.
+ * Closes with Esc, the × button, or a click outside it.
+ */
+function ColorPopover({
+  kind,
+  style,
+  disabled,
+  recent,
+  onPick,
+  onClose,
+}: {
+  kind: ColorKind;
+  style: MarkStyle;
+  disabled: boolean;
+  recent: string[];
+  onPick: (color: string) => void;
+  onClose: () => void;
+}) {
+  const box = useRef<View>(null);
+  const current = kind === 'highlight' ? style.color : style.textColor;
+  const label = kind === 'highlight' ? '형광펜 색' : '글자 색';
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = box.current as unknown as HTMLElement | null;
+    const outside = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (el && !el.contains(target) && !target?.closest?.('[aria-label$="색 더 보기"]')) onClose();
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [onClose]);
+  return (
+    <View ref={box} style={styles.popover} accessibilityLabel={`${label} 고르기`}>
+      <View style={styles.popoverHead}>
+        <Text style={styles.popoverTitle}>{label}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="색 선택 닫기" onPress={onClose} style={styles.close}>
+          <Icon name="x" size={16} color={c.muted} />
+        </Pressable>
+      </View>
+      <ColorWheel disabled={disabled} onPick={onPick} />
+      <View style={styles.recentRow}>
+        <Text style={styles.recentLabel}>최근</Text>
+        {recent.length ? (
+          recent.map((color) => (
+            <Pressable
+              key={color}
+              accessibilityRole="button"
+              accessibilityLabel={`${label} 최근 ${color}`}
+              disabled={disabled}
+              onPress={() => onPick(color)}
+              style={[
+                styles.recentSwatch,
+                { backgroundColor: color, opacity: disabled ? 0.45 : 1 },
+                current === color && styles.recentActive,
+              ]}
+            />
+          ))
+        ) : (
+          <Text style={styles.panelHint}>아직 없어요</Text>
+        )}
+      </View>
+      {disabled && <Text style={styles.panelHint}>글자를 드래그해 선택한 뒤 색을 골라주세요.</Text>}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
-  wrap: { borderBottomWidth: 1, borderColor: c.border, backgroundColor: c.subtle },
+  popover: {
+    position: 'absolute',
+    top: 40,
+    left: -80,
+    width: 268,
+    padding: 14,
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface,
+    shadowColor: '#0B1220',
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 16,
+  },
+  popoverHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  popoverTitle: { fontSize: 14, fontWeight: '700', color: c.text },
+  close: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  recentSwatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)' },
+  recentActive: { borderWidth: 2, borderColor: c.text },
+  // zIndex: the color window opens over the script below.
+  wrap: { borderBottomWidth: 1, borderColor: c.border, backgroundColor: c.subtle, zIndex: 10 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -259,7 +402,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   tool: {
-    minWidth: 32,
+    minWidth: 28,
     height: 34,
     paddingHorizontal: 4,
     borderRadius: 8,
@@ -276,7 +419,21 @@ const styles = StyleSheet.create({
     transform: [{ skewX: '-12deg' }],
   },
   glyph: { fontSize: 15, fontWeight: '700', color: c.text },
-  divider: { width: 1, height: 20, backgroundColor: c.border, marginHorizontal: 4 },
+  panelRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 2 },
+  panelLabel: { fontSize: 12, fontWeight: '600', color: c.muted },
+  panelHint: { fontSize: 12, color: c.placeholder, marginLeft: 8 },
+  recentLabel: { width: 36, fontSize: 12, color: c.muted },
+  rainbow: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage: 'conic-gradient(#ff4d4d, #ffb84d, #ffe94d, #6ee26e, #4dc3ff, #6b6bff, #d24dff, #ff4d4d)',
+        } as any)
+      : { backgroundColor: '#9b7bff' }),
+  },
+  divider: { width: 1, height: 20, backgroundColor: c.border, marginHorizontal: 3 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   fieldLabel: { fontSize: 12, color: c.muted, fontWeight: '600' },
   fieldInput: {

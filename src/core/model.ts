@@ -3,14 +3,15 @@ export type Annotation = {
   start: number;
   end: number;
   quote: string;
-  color: 'yellow' | 'blue' | 'pink' | 'none';
+  /** Highlighter: a named color, a custom hex color like '#FFD6D6', or 'none'. */
+  color: 'yellow' | 'blue' | 'pink' | 'none' | (string & {});
   memo: string;
   bold?: boolean;
   underline?: boolean;
   strike?: boolean;
   size?: number;
   /** Text color of the marked words (drag-select toolbar). */
-  textColor?: 'red' | 'blue' | 'green';
+  textColor?: 'red' | 'blue' | 'green' | (string & {});
 };
 export type Page = {
   id: string;

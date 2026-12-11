@@ -22,6 +22,7 @@ type Props = {
   fit: boolean;
   fontSize: number;
   scriptOnly: boolean;
+  showMemos: boolean;
   showTimer: boolean;
   total: number;
   pageTime: number;
@@ -75,7 +76,13 @@ export default function RehearsalScreen(props: Props) {
             <Text style={s.muted}>읽기 전용</Text>
           </View>
           <FitScroll fit={fit} style={{ padding: 28, gap: 20 }}>
-            <ScriptReader key={page.id} text={page.script} annotations={page.annotations} fontSize={props.fontSize} />
+            <ScriptReader
+              key={page.id}
+              text={page.script}
+              annotations={page.annotations}
+              fontSize={props.fontSize}
+              showMemos={props.showMemos}
+            />
             {!!page.note && (
               <View style={shared.note}>
                 <Text style={s.muted}>{page.note}</Text>

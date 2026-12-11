@@ -28,4 +28,7 @@ export type ScriptEditorProps = {
   onSelect: (range: TextRange | null) => void;
   /** A format shortcut was pressed while text is selected. */
   onShortcut?: (format: ShortcutFormat) => void;
+  /** ⌘Z / ⌘⇧Z (Ctrl+Z / Ctrl+Y) inside the script. */
+  onUndo?: () => void;
+  onRedo?: () => void;
 };

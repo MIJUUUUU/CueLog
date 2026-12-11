@@ -29,6 +29,8 @@ export const palettes = {
       notice: '#FFF4E5',
       toast: '#1C2430',
       toastText: '#F5F7FA',
+      note: '#FFF3B8',
+      noteText: '#5C4A00',
     },
     glass: {
       scrim: 'rgba(30, 42, 62, 0.42)',
@@ -77,6 +79,8 @@ export const palettes = {
       notice: '#3A2B14',
       toast: '#EEF2F7',
       toastText: '#131820',
+      note: 'rgba(250, 204, 21, 0.2)',
+      noteText: '#F7D774',
     },
     glass: {
       scrim: 'rgba(0, 0, 0, 0.55)',
@@ -130,6 +134,8 @@ const monoLight: Palette = {
     notice: '#F0F0F0',
     toast: '#000000',
     toastText: '#FFFFFF',
+    note: '#FFF3B8',
+    noteText: '#000000',
   },
   glass: {
     scrim: 'rgba(0, 0, 0, 0.35)',
@@ -179,6 +185,8 @@ const monoDark: Palette = {
     notice: '#1A1A1A',
     toast: '#FFFFFF',
     toastText: '#000000',
+    note: 'rgba(250, 204, 21, 0.24)',
+    noteText: '#FFFFFF',
   },
   glass: {
     ...monoLight.glass,
@@ -237,3 +245,14 @@ export const theme = {
   cardRadius: 20,
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, section: 48 },
 };
+
+/** Highlighter background: named colors follow the theme; custom colors are softened so text stays readable. */
+export function markBackground(color: string) {
+  const named = (theme.marks as Record<string, string>)[color];
+  if (named) return named;
+  return web ? `color-mix(in srgb, ${color} 85%, transparent)` : color;
+}
+/** Text color for marked words: named colors follow the theme; custom colors are used as they are. */
+export function inkColor(color: string) {
+  return (theme.ink as Record<string, string>)[color] ?? color;
+}

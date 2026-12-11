@@ -31,7 +31,7 @@ export function segments(text: string, annotations: Annotation[]) {
 
 /** The visible style of a piece of script. Missing fields mean "off". */
 export type MarkStyle = {
-  color?: 'yellow' | 'blue' | 'pink';
+  color?: Exclude<Annotation['color'], 'none'>;
   textColor?: Annotation['textColor'];
   underline?: boolean;
   strike?: boolean;

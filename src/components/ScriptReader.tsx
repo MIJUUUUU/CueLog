@@ -11,10 +11,13 @@ export default function ScriptReader({
   text,
   annotations = [],
   fontSize = 18,
+  showMemos = true,
 }: {
   text: string;
   annotations?: Annotation[];
   fontSize?: number;
+  /** Show memos as sticky notes; when off, tapping marked text shows its memo. */
+  showMemos?: boolean;
 }) {
   const [memo, setMemo] = useState<{ text: string; anchor?: SelectionAnchor } | null>(null);
   if (!text) return <Text style={s.muted}>이 페이지의 대본이 비어 있어요.</Text>;
@@ -24,6 +27,7 @@ export default function ScriptReader({
         text={text}
         annotations={annotations}
         fontSize={fontSize}
+        showMemos={showMemos}
         onMemo={(memoText, anchor) => setMemo({ text: memoText, anchor })}
       />
       {memo && (
