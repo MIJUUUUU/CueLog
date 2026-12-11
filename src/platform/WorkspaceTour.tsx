@@ -1,0 +1,4 @@
+/** The workspace tour points at screen parts with the mouse in mind; it is web-only for now. */
+export default function WorkspaceTour() {
+  return null;
+}

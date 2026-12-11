@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import FitScroll from '../components/FitScroll';
+import WorkspaceTour from '../platform/WorkspaceTour';
 import FormatBar, { NumberField } from '../components/FormatBar';
 import SlidePane from '../components/SlidePane';
 import { Button, Dialog, Icon, IconButton, s } from '../components/ui';
@@ -66,7 +67,9 @@ export default function WorkspaceScreen(props: Props) {
     <View style={fit ? styles.fitRoot : { gap: 20 }}>
       <View style={[s.row, { flexWrap: 'wrap' }]}>
         <View style={[s.actions, { flex: 1, minWidth: 200 }]}>
-          <IconButton name="menu" label="페이지 목록" onPress={props.onTogglePages} />
+          <View nativeID="tour-pages">
+            <IconButton name="menu" label="페이지 목록" onPress={props.onTogglePages} />
+          </View>
           <View style={{ gap: 6, flex: 1 }}>
             <Text style={s.h2}>{deck.title}</Text>
             <Text style={s.muted}>
@@ -77,10 +80,14 @@ export default function WorkspaceScreen(props: Props) {
         <View style={s.actions}>
           {editing ? (
             <>
-              <IconButton name="sliders" label="발표 설정" size={18} onPress={props.onOpenSettings} />
-              <Button compact variant="primary" icon="check" onPress={props.onRequestComplete}>
-                완성
-              </Button>
+              <View nativeID="tour-settings">
+                <IconButton name="sliders" label="발표 설정" size={18} onPress={props.onOpenSettings} />
+              </View>
+              <View nativeID="tour-complete">
+                <Button compact variant="primary" icon="check" onPress={props.onRequestComplete}>
+                  완성
+                </Button>
+              </View>
             </>
           ) : (
             <>
@@ -108,7 +115,7 @@ export default function WorkspaceScreen(props: Props) {
         </View>
       </View>
       <View style={[shared.workSheet, workSheetLayout(wide, width, fit)]}>
-        <View style={[shared.sheetHalf, wide && shared.sheetDivider]}>
+        <View nativeID="tour-slide" style={[shared.sheetHalf, wide && shared.sheetDivider]}>
           <View style={shared.sheetHeading}>
             <Text style={s.label}>발표 자료</Text>
             {editing && deck.pdf ? (
@@ -135,41 +142,45 @@ export default function WorkspaceScreen(props: Props) {
         <View style={shared.sheetHalf}>
           <View style={shared.sheetHeading}>
             <Text style={s.label}>발표 대본</Text>
-            <NumberField
-              label="본문 크기"
-              accessibilityLabel={`대본 글자 크기 (${SCRIPT_FONT.min}~${SCRIPT_FONT.max})`}
-              value={fontSize}
-              min={SCRIPT_FONT.min}
-              max={SCRIPT_FONT.max}
-              onCommit={props.onChangeFontSize}
-            />
+            <View nativeID="tour-font">
+              <NumberField
+                label="본문 크기"
+                accessibilityLabel={`대본 글자 크기 (${SCRIPT_FONT.min}~${SCRIPT_FONT.max})`}
+                value={fontSize}
+                min={SCRIPT_FONT.min}
+                max={SCRIPT_FONT.max}
+                onCommit={props.onChangeFontSize}
+              />
+            </View>
           </View>
           <FormatBar fontSize={fontSize} selected={selected} onApply={apply} />
-          <FitScroll fit={fit} style={{ padding: wide ? 20 : 12, gap: 20 }}>
-            <ScriptEditor
-              key={page.id}
-              text={page.script}
-              annotations={annotations}
-              fontSize={fontSize}
-              editable={editing && !props.leaving}
-              label={`${pageIndex + 1}쪽 발표 대본`}
-              placeholder="왼쪽 자료를 보며 이 페이지에서 할 말을 적어주세요. 글자를 드래그하면 위의 서식 바로 꾸밀 수 있어요."
-              onChangeText={props.onChangeScript}
-              onSelect={onSelect}
-              onShortcut={(format) => {
-                const style = selected || {};
-                if (format === 'bold') apply({ bold: !style.bold });
-                if (format === 'underline') apply({ underline: !style.underline });
-                if (format === 'strike') apply({ strike: !style.strike });
-                if (format === 'highlight') apply({ color: style.color === 'yellow' ? 'none' : 'yellow' });
-              }}
-            />
-            {!editing && !!page.note && (
-              <View style={shared.note}>
-                <Text style={s.muted}>{page.note}</Text>
-              </View>
-            )}
-          </FitScroll>
+          <View nativeID="tour-script" style={fit ? { flex: 1, minHeight: 0 } : undefined}>
+            <FitScroll fit={fit} style={{ padding: wide ? 20 : 12, gap: 20 }}>
+              <ScriptEditor
+                key={page.id}
+                text={page.script}
+                annotations={annotations}
+                fontSize={fontSize}
+                editable={editing && !props.leaving}
+                label={`${pageIndex + 1}쪽 발표 대본`}
+                placeholder="왼쪽 자료를 보며 이 페이지에서 할 말을 적어주세요. 글자를 드래그하면 위의 서식 바로 꾸밀 수 있어요."
+                onChangeText={props.onChangeScript}
+                onSelect={onSelect}
+                onShortcut={(format) => {
+                  const style = selected || {};
+                  if (format === 'bold') apply({ bold: !style.bold });
+                  if (format === 'underline') apply({ underline: !style.underline });
+                  if (format === 'strike') apply({ strike: !style.strike });
+                  if (format === 'highlight') apply({ color: style.color === 'yellow' ? 'none' : 'yellow' });
+                }}
+              />
+              {!editing && !!page.note && (
+                <View style={shared.note}>
+                  <Text style={s.muted}>{page.note}</Text>
+                </View>
+              )}
+            </FitScroll>
+          </View>
         </View>
       </View>
       {hasHistory && !fit && (
@@ -178,6 +189,7 @@ export default function WorkspaceScreen(props: Props) {
           <SessionList deck={deck} onOpen={props.onOpenSession} />
         </View>
       )}
+      {editing && <WorkspaceTour />}
       <Dialog visible={historyOpen} title="연습 기록" onClose={() => setHistoryOpen(false)}>
         <SessionList
           deck={deck}
