@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
-import { nameFromEmail, nicknameError, normalizeEmail, signInError, signUpError, User } from '../core/auth';
+import { nicknameError, normalizeEmail, signInError, signUpError, User } from '../core/auth';
 import { uid } from '../core/model';
 
 /**
@@ -45,8 +45,8 @@ export function useAuth() {
   }
 
   /** Resolves '' on success, or an error message for the form. */
-  async function signUp(email: string, password: string): Promise<string> {
-    const error = signUpError(email, password);
+  async function signUp(name: string, email: string, password: string): Promise<string> {
+    const error = signUpError(name, email, password);
     if (error) return error;
     const accounts = await readAccounts();
     const address = normalizeEmail(email);
@@ -54,7 +54,9 @@ export function useAuth() {
     const salt = uid();
     const account: StoredAccount = {
       id: uid(),
-      name: nameFromEmail(address),
+      // The nickname starts as the sign-up name and can be changed later.
+      name: name.trim().slice(0, 12),
+      signupName: name.trim(),
       email: address,
       provider: 'email',
       createdAt: new Date().toISOString(),

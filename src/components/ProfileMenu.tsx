@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { User } from '../core/auth';
-import { Avatar } from './Avatar';
+import { Avatar, ProviderBadge } from './Avatar';
 import { theme } from '../theme';
 import { Icon, IconName } from './ui';
 
@@ -11,6 +11,7 @@ type Props = {
   user: User;
   dark: boolean;
   onProfile: () => void;
+  onSettings: () => void;
   onToggleTheme: () => void;
   onSignOut: () => void;
 };
@@ -19,7 +20,7 @@ type Props = {
  * Profile circle in the header. Hover shows a menu below it and hides it when the pointer leaves;
  * clicking the circle opens the profile page.
  */
-export default function ProfileMenu({ user, dark, onProfile, onToggleTheme, onSignOut }: Props) {
+export default function ProfileMenu({ user, dark, onProfile, onSettings, onToggleTheme, onSignOut }: Props) {
   const [open, setOpen] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const show = () => {
@@ -69,12 +70,16 @@ export default function ProfileMenu({ user, dark, onProfile, onToggleTheme, onSi
                 <Text style={styles.name} numberOfLines={1}>
                   {user.name}
                 </Text>
-                <Text style={styles.email} numberOfLines={1}>
-                  {user.email}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <ProviderBadge provider={user.provider} size={14} />
+                  <Text style={styles.email} numberOfLines={1}>
+                    {user.email}
+                  </Text>
+                </View>
               </View>
             </View>
-            <Item icon="user" label="내 프로필 설정" onPress={run(onProfile)} />
+            <Item icon="user" label="내 프로필" onPress={run(onProfile)} />
+            <Item icon="settings" label="설정" onPress={run(onSettings)} />
             <Item icon={dark ? 'sun' : 'moon'} label={dark ? '라이트 모드로' : '다크 모드로'} onPress={onToggleTheme} />
             <View style={styles.separator} />
             <Item icon="log-out" label="로그아웃" onPress={run(onSignOut)} />

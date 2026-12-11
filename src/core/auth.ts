@@ -3,6 +3,8 @@ export type User = {
   id: string;
   /** Nickname shown in the app. Starts as the name from the sign-in provider (or the email's first part). */
   name: string;
+  /** Name given at sign-up (or by Kakao / Google / Apple). Shown read-only; the app uses `name` (nickname). */
+  signupName?: string;
   email: string;
   createdAt: string;
   provider?: AuthProvider;
@@ -17,7 +19,9 @@ export type User = {
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 /** Returns an error message for the sign-up form, or '' when it is fine. */
-export function signUpError(email: string, password: string) {
+export function signUpError(name: string, email: string, password: string) {
+  if (!name.trim()) return '이름을 입력해주세요.';
+  if (name.trim().length > 20) return '이름은 20자 이하로 입력해주세요.';
   return signInError(email, password) || (password.length < 8 ? '비밀번호는 8자 이상으로 입력해주세요.' : '');
 }
 

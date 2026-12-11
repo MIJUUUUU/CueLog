@@ -35,7 +35,7 @@ const SOCIAL = [
 
 type Props = {
   initialMode: AuthMode;
-  onSignUp: (email: string, password: string) => Promise<string>;
+  onSignUp: (name: string, email: string, password: string) => Promise<string>;
   onLogIn: (email: string, password: string) => Promise<string>;
   onBack?: () => void;
 };
@@ -43,6 +43,7 @@ type Props = {
 /** Sign up or log in. Required before using the app. */
 export default function AuthScreen({ initialMode, onSignUp, onLogIn, onBack }: Props) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -52,7 +53,7 @@ export default function AuthScreen({ initialMode, onSignUp, onLogIn, onBack }: P
   async function submit() {
     if (busy) return;
     setBusy(true);
-    const message = signUp ? await onSignUp(email, password) : await onLogIn(email, password);
+    const message = signUp ? await onSignUp(name, email, password) : await onLogIn(email, password);
     setBusy(false);
     setError(message);
   }
@@ -119,6 +120,16 @@ export default function AuthScreen({ initialMode, onSignUp, onLogIn, onBack }: P
           <View style={styles.orLine} />
         </View>
         <View style={{ gap: 14, width: '100%' }}>
+          {signUp && (
+            <Field
+              label="이름"
+              value={name}
+              onChangeText={setName}
+              placeholder="실명 또는 이름"
+              autoComplete="name"
+              maxLength={20}
+            />
+          )}
           <Field
             label="이메일"
             value={email}

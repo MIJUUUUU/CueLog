@@ -1,0 +1,168 @@
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Button, s } from '../components/ui';
+import { ThemeFamily, ThemeMode } from '../platform/themeMode';
+import { families, theme } from '../theme';
+
+const c = theme.colors;
+const FAMILIES: { family: ThemeFamily; label: string }[] = [
+  { family: 'default', label: '기본' },
+  { family: 'mono', label: '흑백' },
+];
+const MODES: { mode: ThemeMode; label: string }[] = [
+  { mode: 'system', label: '시스템 설정' },
+  { mode: 'light', label: '라이트' },
+  { mode: 'dark', label: '다크' },
+];
+
+export type AppSettings = { family: ThemeFamily; mode: ThemeMode; tour: boolean };
+
+type Props = {
+  settings: AppSettings;
+  /** false on native: themes and the feature guide are web-only for now. */
+  webOnly: boolean;
+  /** Applies every change at once (pressed "저장"). */
+  onSave: (settings: AppSettings) => void;
+  onSignOut: () => void;
+  onBack: () => void;
+};
+
+/** App settings, separate from the profile: screen theme, feature guide, account. More (alerts…) can be added here. */
+export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, onBack }: Props) {
+  const [draft, setDraft] = useState(settings);
+  const changed = (Object.keys(draft) as (keyof AppSettings)[]).some((k) => draft[k] !== settings[k]);
+  const set = (patch: Partial<AppSettings>) => setDraft((d) => ({ ...d, ...patch }));
+  return (
+    <View style={styles.root}>
+      <Text style={s.h1}>설정</Text>
+
+      <Section title="화면" note={webOnly ? '테마는 지금 웹에서만 바꿀 수 있어요.' : undefined}>
+        <Text style={s.label}>테마</Text>
+        <View style={styles.families} accessibilityRole="radiogroup">
+          {FAMILIES.map(({ family, label }) => {
+            const p = families[family].light.colors;
+            const selected = draft.family === family;
+            return (
+              <Pressable
+                key={family}
+                accessibilityRole="radio"
+                accessibilityLabel={`${label} 테마`}
+                accessibilityState={{ checked: selected, disabled: webOnly }}
+                disabled={webOnly}
+                onPress={() => set({ family })}
+                style={[styles.familyCard, selected && styles.familyActive]}
+              >
+                {/* a tiny worksheet drawn in that theme's own colors */}
+                <View style={[styles.preview, { backgroundColor: p.surface, borderColor: p.border }]}>
+                  <View style={[styles.previewHalf, { borderColor: p.border }]}>
+                    <View style={[styles.previewBar, { backgroundColor: p.text, width: '60%' }]} />
+                  </View>
+                  <View style={styles.previewHalf}>
+                    <View style={[styles.previewBar, { backgroundColor: p.text, width: '80%' }]} />
+                    <View style={[styles.previewBar, { backgroundColor: p.muted, width: '55%', opacity: 0.5 }]} />
+                    <View
+                      style={[
+                        styles.previewButton,
+                        family === 'mono'
+                          ? { borderColor: p.border, backgroundColor: p.surface }
+                          : { borderColor: 'transparent', backgroundColor: '#43566F' },
+                      ]}
+                    />
+                  </View>
+                </View>
+                <Text style={[styles.segmentText, selected && { color: c.text }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={s.label}>밝기</Text>
+        <View style={styles.segment} accessibilityRole="radiogroup">
+          {MODES.map(({ mode, label }) => (
+            <Pressable
+              key={mode}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: draft.mode === mode, disabled: webOnly }}
+              disabled={webOnly}
+              onPress={() => set({ mode })}
+              style={[styles.segmentItem, draft.mode === mode && styles.segmentActive]}
+            >
+              <Text style={[styles.segmentText, draft.mode === mode && { color: c.text }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Section>
+
+      <Section title="도움말">
+        <View style={s.row}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={s.body}>기능 안내 보기</Text>
+            <Text style={s.muted}>대본 작성 화면에 들어가면 주요 기능을 하나씩 짚어줘요.</Text>
+          </View>
+          <Switch
+            accessibilityLabel="기능 안내 보기"
+            disabled={webOnly}
+            value={draft.tour}
+            onValueChange={(tour) => set({ tour })}
+            trackColor={{ true: c.primary }}
+          />
+        </View>
+      </Section>
+
+      <Section title="계정">
+        <View style={s.row}>
+          <Text style={s.body}>이 기기에서 로그아웃</Text>
+          <Button variant="danger" icon="log-out" onPress={onSignOut}>
+            로그아웃
+          </Button>
+        </View>
+      </Section>
+
+      <View style={[s.panel, styles.footer]}>
+        <Text style={[s.muted, { flex: 1 }]}>{changed ? '저장하지 않은 변경 사항이 있어요.' : ''}</Text>
+        <Button variant="primary" icon="check" disabled={!changed} onPress={() => onSave(draft)}>
+          저장
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <View style={[s.panel, { gap: 14 }]}>
+      <Text style={s.h2}>{title}</Text>
+      {children}
+      {!!note && <Text style={s.muted}>{note}</Text>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  segment: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 12,
+    backgroundColor: c.secondary,
+    alignSelf: 'flex-start',
+  },
+  segmentItem: { height: 36, paddingHorizontal: 16, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segmentActive: { backgroundColor: c.surface },
+  segmentText: { fontSize: 14, fontWeight: '600', color: c.muted },
+  families: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
+  familyCard: {
+    width: 160,
+    gap: 8,
+    padding: 8,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    alignItems: 'center',
+  },
+  familyActive: { borderColor: c.primary },
+  preview: { width: '100%', height: 78, borderRadius: 10, borderWidth: 1, flexDirection: 'row', overflow: 'hidden' },
+  previewHalf: { flex: 1, padding: 8, gap: 6, borderRightWidth: 1, borderColor: 'transparent' },
+  previewBar: { height: 6, borderRadius: 3 },
+  previewButton: { marginTop: 'auto', alignSelf: 'flex-end', width: 30, height: 12, borderRadius: 4, borderWidth: 1 },
+});

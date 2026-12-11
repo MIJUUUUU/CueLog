@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { initialOf } from '../core/auth';
 import { theme } from '../theme';
+import { Icon } from './ui';
 
 const mascot = require('../../assets/brand/cuelog-mascot-v1.png');
 
@@ -80,3 +81,44 @@ const styles = StyleSheet.create({
   option: { padding: 3, borderRadius: 30, borderWidth: 2, borderColor: 'transparent' },
   optionActive: { borderColor: theme.colors.primary },
 });
+
+const BRAND: Record<
+  string,
+  { label: string; bg: string; fg: string; border?: string; glyph?: string; icon?: 'mail' | 'message-circle' }
+> = {
+  kakao: { label: '카카오', bg: '#FEE500', fg: '#191600', icon: 'message-circle' },
+  google: { label: 'Google', bg: '#FFFFFF', fg: '#4285F4', border: '#DADCE0', glyph: 'G' },
+  apple: { label: 'Apple', bg: '#000000', fg: '#FFFFFF', glyph: '' },
+  email: { label: '이메일', bg: '#E5E8EB', fg: '#596579', icon: 'mail' },
+};
+
+/** Which account the user signed in with: a small brand-colored circle. */
+export function ProviderBadge({ provider = 'email', size = 20 }: { provider?: string; size?: number }) {
+  const b = BRAND[provider] ?? BRAND.email;
+  // The Apple logo character only renders on Apple devices; elsewhere show a plain "A".
+  const appleGlyph = Platform.OS === 'web' && !/Mac|iPhone|iPad/.test(navigator.userAgent) ? 'A' : '';
+  return (
+    <View
+      accessibilityLabel={`${b.label}로 로그인`}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: b.bg,
+        borderWidth: b.border ? 1 : 0,
+        borderColor: b.border,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {b.icon ? (
+        <Icon name={b.icon} size={size * 0.55} color={b.fg} />
+      ) : (
+        <Text style={{ color: b.fg, fontSize: size * 0.6, fontWeight: '800', lineHeight: size * 0.75 }}>
+          {provider === 'apple' ? appleGlyph : b.glyph}
+        </Text>
+      )}
+    </View>
+  );
+}
+export const providerLabel = (provider?: string) => (BRAND[provider ?? 'email'] ?? BRAND.email).label;

@@ -29,6 +29,7 @@ import PageDrawer from './src/components/PageDrawer';
 import { Button, Icon, s } from './src/components/ui';
 import { remapAnnotations } from './src/core/annotations';
 import { Deck, exampleDeck, newDeck, newPage, Page, Session, uid } from './src/core/model';
+import { pagesForPdf } from './src/core/pdfPages';
 import { RehearsalClock } from './src/core/timer';
 import { useRehearsalGuards, useRehearsalKeys } from './src/hooks/useRehearsalGuards';
 import { useDeckStore } from './src/hooks/useDeckStore';
@@ -48,6 +49,8 @@ import AuthScreen, { AuthMode } from './src/screens/AuthScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ProfileSetupScreen from './src/screens/ProfileSetupScreen';
+import SettingsScreen, { AppSettings } from './src/screens/SettingsScreen';
+import { isTourOn, setTourOn } from './src/platform/WorkspaceTour';
 
 installTheme();
 
@@ -105,9 +108,6 @@ export default function App() {
 
 type Signed = ReturnType<typeof useAuth> & { user: NonNullable<ReturnType<typeof useAuth>['user']> };
 
-const pdfPages = (count: number) =>
-  Array.from({ length: count }, (_, i) => ({ ...newPage(`${i + 1}쪽`), pdfPage: i + 1 }));
-
 function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeof useThemeMode> }) {
   const { width, height } = useWindowDimensions();
   const wide = width >= 760;
@@ -137,7 +137,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   const live = isLive(screen);
   // On wide screens the work screens fill the window; only inner areas (script, lists) scroll.
   // Pages like the profile and settings scroll as a whole instead.
-  const fit = wide && screen !== 'profile';
+  const fit = wide && screen !== 'profile' && screen !== 'settings';
   const fontSize = deck?.scriptFontSize ?? SCRIPT_FONT.default;
   const snap = clock.current?.snapshot() || { times: {}, total: 0 };
   const running = !!clock.current?.running;
@@ -226,19 +226,23 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     return false;
   }
   /** Leave the current screen (saving first, like going home) and open the profile page. */
-  async function openProfile() {
+  async function openProfile(target: 'profile' | 'settings' = 'profile') {
     if (live || leaving) return;
-    if (screen !== 'home' && screen !== 'profile' && !(await goHome())) return;
+    if (screen !== 'home' && screen !== 'profile' && screen !== 'settings' && !(await goHome())) return;
     closeOverlays();
-    setScreen('profile');
+    setScreen(target);
   }
-  async function saveProfile(changes: { name: string; avatar: number; family: ThemeFamily; mode: ThemeMode }) {
-    const error = await auth.updateProfile({ name: changes.name, avatar: changes.avatar });
+  async function saveProfile(changes: { name: string; avatar: number }) {
+    const error = await auth.updateProfile(changes);
     if (error) return error;
-    themeMode.changeFamily(changes.family);
-    themeMode.change(changes.mode);
     notify('프로필을 저장했어요.', 'success');
     return '';
+  }
+  function saveAppSettings(next: AppSettings) {
+    themeMode.changeFamily(next.family);
+    themeMode.change(next.mode);
+    setTourOn(next.tour);
+    notify('설정을 저장했어요.', 'success');
   }
   async function signOut() {
     setModal(null);
@@ -305,7 +309,9 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     const deckId = deck.id;
     const removed = deck.pages[index];
     const pages = deck.pages.filter((_, i) => i !== index);
-    const nextIndex = Math.min(index, pages.length - 1);
+    // Stay on the page being viewed; only when that page itself is deleted, move to the one after it.
+    const wasCurrent = index === pageIndex;
+    const nextIndex = wasCurrent ? Math.min(index, pages.length - 1) : index < pageIndex ? pageIndex - 1 : pageIndex;
     update({ pages, lastPageId: pages[nextIndex].id }, true);
     setPageIndex(nextIndex);
     setModal(null);
@@ -315,14 +321,16 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
         setDecks((items) =>
           items.map((d) =>
             d.id === deckId && !d.pages.some((p) => p.id === removed.id)
-              ? { ...d, pages: [...d.pages.slice(0, index), removed, ...d.pages.slice(index)], lastPageId: removed.id }
+              ? { ...d, pages: [...d.pages.slice(0, index), removed, ...d.pages.slice(index)] }
               : d,
           ),
         );
-        setPageIndex(index);
+        // Putting the page back shifts the pages after it by one.
+        setPageIndex((i) => (wasCurrent ? index : i >= index ? i + 1 : i));
       },
     });
   }
+
   /** Remove a rehearsal record; the message offers to put it back. */
   function deleteSession(session: Session) {
     if (!deck) return;
@@ -359,10 +367,16 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     try {
       const pdf = await pickPdf();
       if (!pdf || !deck) return;
-      const pages = pdfPages(pdf.count || 1);
+      // Keep the script of every page that still exists in the new PDF.
+      const { pages, kept, leftover } = pagesForPdf(deck.pages, pdf.count || 1);
       update({ status: 'draft', pdf: pdf.uri, pdfName: pdf.name, pages, lastPageId: pages[0].id }, true);
       setPageIndex(0);
-      notify('자료를 불러왔어요. 페이지마다 대본을 적어보세요.', 'success');
+      notify(
+        kept || leftover
+          ? `자료를 바꿨어요. 대본 ${kept}쪽은 그대로 두었어요.${leftover ? ` 남는 대본 ${leftover}쪽은 맨 뒤에 있어요.` : ''}`
+          : '자료를 불러왔어요. 페이지마다 대본을 적어보세요.',
+        'success',
+      );
     } catch (error) {
       notify(error instanceof Error ? error.message : 'PDF를 불러오지 못했어요.', 'error');
     } finally {
@@ -371,14 +385,15 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   }
   /** Native pickers can't count pages up front; once the viewer reports the count, expand the single placeholder page. */
   function countPdf(count: number) {
-    if (!deck?.pdf || deck.pages.length !== 1 || deck.pages[0].pdfPage !== 1 || count === 1) return;
+    const tied = deck?.pages.filter((p) => p.pdfPage) ?? [];
+    if (!deck?.pdf || tied.length !== 1 || tied[0].pdfPage !== 1 || count === 1) return;
     if (count > MAX_PDF_PAGES) {
       const first = newPage('도입');
       update({ pdf: undefined, pdfName: undefined, pages: [first], lastPageId: first.id }, true);
       notify('PDF는 100쪽 이하로 선택해주세요.', 'error');
       return;
     }
-    const pages = pdfPages(count);
+    const { pages } = pagesForPdf(deck.pages, count);
     update({ pages, lastPageId: pages[0].id });
   }
 
@@ -458,6 +473,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
         onOpenViewSettings={() => setModal('settings')}
         onFinish={() => setModal('finish')}
         onProfile={() => void openProfile()}
+        onSettings={() => void openProfile('settings')}
         onToggleTheme={themeMode.toggle}
         onSignOut={() => !live && setModal('signOut')}
       />
@@ -491,10 +507,16 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
           <ProfileScreen
             user={auth.user}
             decks={decks}
-            themeMode={themeMode.mode}
-            themeFamily={themeMode.family}
-            canChangeTheme={canChangeTheme}
             onSave={saveProfile}
+            onSignOut={() => setModal('signOut')}
+            onBack={() => setScreen('home')}
+          />
+        )}
+        {screen === 'settings' && (
+          <SettingsScreen
+            settings={{ family: themeMode.family, mode: themeMode.mode, tour: isTourOn() }}
+            webOnly={!canChangeTheme}
+            onSave={saveAppSettings}
             onSignOut={() => setModal('signOut')}
             onBack={() => setScreen('home')}
           />

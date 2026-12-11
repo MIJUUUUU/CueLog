@@ -9,6 +9,24 @@ const mascot = require('../../assets/brand/cuelog-mascot-v1.png');
 const OFF_KEY = 'cuelog:tour:workspace'; // '1' = "다시 보지 않기"
 const SEEN_KEY = 'cuelog:tour:workspace:seen'; // shown once per browser session
 
+/** Settings: is the feature guide on? */
+export function isTourOn() {
+  try {
+    return localStorage.getItem(OFF_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
+/** Settings: turn the guide on (it shows again on the next visit to the script page) or off. */
+export function setTourOn(on: boolean) {
+  try {
+    if (on) {
+      localStorage.removeItem(OFF_KEY);
+      sessionStorage.removeItem(SEEN_KEY);
+    } else localStorage.setItem(OFF_KEY, '1');
+  } catch {}
+}
+
 /** Each step points at an element by its id (React Native `nativeID`). */
 const STEPS = [
   {
@@ -199,9 +217,6 @@ export default function WorkspaceTour() {
           >
             {step === total - 1 ? '시작하기' : '다음'}
           </button>
-        </div>
-        <div style={{ fontSize: 12, color: c.placeholder, marginTop: 10, textAlign: 'center' }}>
-          화면 아무 곳이나 눌러도 다음으로 넘어가요
         </div>
       </div>
     </div>,

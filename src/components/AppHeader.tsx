@@ -21,6 +21,7 @@ type Props = {
   onOpenViewSettings: () => void;
   onFinish: () => void;
   onProfile: () => void;
+  onSettings: () => void;
   onToggleTheme: () => void;
   onSignOut: () => void;
 };
@@ -72,6 +73,7 @@ export default function AppHeader(props: Props) {
             user={props.user}
             dark={props.dark}
             onProfile={props.onProfile}
+            onSettings={props.onSettings}
             onToggleTheme={props.onToggleTheme}
             onSignOut={props.onSignOut}
           />

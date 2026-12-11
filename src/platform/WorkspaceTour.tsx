@@ -2,3 +2,8 @@
 export default function WorkspaceTour() {
   return null;
 }
+
+export function isTourOn() {
+  return false;
+}
+export function setTourOn(_on: boolean) {}
