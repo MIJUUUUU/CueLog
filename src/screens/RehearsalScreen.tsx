@@ -117,7 +117,7 @@ export default function RehearsalScreen(props: Props) {
         )}
         <View style={s.actions}>
           {practice && props.practiceView.showCheck && (
-            <Button icon="flag" onPress={props.onCheck}>
+            <Button icon="flag" accessibilityLabel="체크" onPress={props.onCheck}>
               체크 {props.checkCount || ''}
             </Button>
           )}

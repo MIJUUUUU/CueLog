@@ -4,7 +4,6 @@ import FitScroll from '../components/FitScroll';
 import { Button, s } from '../components/ui';
 import { Deck, formatTime, previousSession, Session } from '../core/model';
 import { theme } from '../theme';
-import { shared } from './styles';
 
 const c = theme.colors;
 const mascot = require('../../assets/brand/cuelog-mascot-v1.png');
@@ -38,30 +37,18 @@ export default function ResultScreen({ deck, result, wide, fit, onBack, onRetry,
         </View>
         {wide && <Image source={mascot} style={{ width: 110, height: 110 }} />}
       </View>
-      <View style={[s.panel, { flexDirection: wide ? 'row' : 'column', gap: 32 }]}>
-        <View style={{ flex: 1, gap: 8 }}>
-          <Text style={s.label}>이번 연습</Text>
-          <Text style={shared.clock}>{formatTime(result.total)}</Text>
-          <Text style={s.muted}>
-            {result.complete
-              ? `전체 목표 ${formatTime((result.target ?? deck.target) * 1000)}`
-              : '부분 연습은 전체 목표와 비교하지 않아요.'}
-          </Text>
-        </View>
-        <View style={{ flex: 1, gap: 8 }}>
-          <Text style={s.label}>지난 회차와 비교</Text>
-          <Text style={s.h2}>{previous ? describeDifference(difference) : '첫 기록을 남겼어요'}</Text>
-          <Text style={s.muted}>
-            {previous
-              ? '같은 자료 버전과 연습 유형의 기록을 비교했어요.'
-              : '같은 자료로 한 번 더 연습하면 비교할 수 있어요.'}
-          </Text>
-        </View>
-        <View style={{ gap: 8 }}>
-          <Text style={s.label}>다시 볼 부분</Text>
-          <Text style={s.h2}>{result.checks.length}번 체크</Text>
-          <Text style={s.muted}>체크한 페이지부터 돌아보세요.</Text>
-        </View>
+      {/* three equal columns: a label and one value each, all on the same lines */}
+      <View style={[s.panel, styles.summary, { flexDirection: wide ? 'row' : 'column' }]}>
+        <Summary label="이번 연습" wide={wide}>
+          {formatTime(result.total)}
+          <Text style={styles.target}> / {formatTime((result.target ?? deck.target) * 1000)}</Text>
+        </Summary>
+        <Summary label="지난 회차와 비교" wide={wide} divider>
+          {previous ? describeDifference(difference) : '첫 기록'}
+        </Summary>
+        <Summary label="다시 볼 부분" wide={wide} divider>
+          {result.checks.length}번 체크
+        </Summary>
       </View>
       <View style={[s.panel, { padding: 0, gap: 0, overflow: 'hidden' }, fit && { flexShrink: 1, minHeight: 0 }]}>
         <View style={[s.row, styles.tableHead]}>
@@ -109,10 +96,38 @@ export default function ResultScreen({ deck, result, wide, fit, onBack, onRetry,
 
 function describeDifference(ms: number) {
   const seconds = Math.abs(Math.round(ms / 1000));
-  return `${seconds}초 ${ms > 0 ? '늘었어요' : ms < 0 ? '줄었어요' : '차이예요'}`;
+  if (!seconds) return '같아요';
+  return `${seconds}초 ${ms > 0 ? '늘었어요' : '줄었어요'}`;
+}
+
+function Summary({
+  label,
+  wide,
+  divider,
+  children,
+}: {
+  label: string;
+  wide: boolean;
+  divider?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={[styles.summaryCell, divider && (wide ? styles.dividerLeft : styles.dividerTop)]}>
+      <Text style={s.label}>{label}</Text>
+      <Text style={styles.value} numberOfLines={1}>
+        {children}
+      </Text>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  summary: { padding: 0, gap: 0 },
+  summaryCell: { flex: 1, gap: 8, padding: 24 },
+  dividerLeft: { borderLeftWidth: 1, borderColor: c.border },
+  dividerTop: { borderTopWidth: 1, borderColor: c.border },
+  value: { fontSize: 26, lineHeight: 34, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
+  target: { fontSize: 16, fontWeight: '500', color: c.muted },
   tableHead: { padding: 20, backgroundColor: c.subtle },
   tableRow: { padding: 20, borderBottomWidth: 1, borderColor: c.border },
   cell: { width: 76, textAlign: 'right', fontVariant: ['tabular-nums'] },
