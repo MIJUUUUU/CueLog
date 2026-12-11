@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Button, s } from '../components/ui';
 import { ThemeFamily, ThemeMode } from '../platform/themeMode';
 import { families, theme } from '../theme';
+import { AlertPrefs } from '../hooks/useAlertPrefs';
 
 const c = theme.colors;
 const FAMILIES: { family: ThemeFamily; label: string }[] = [
@@ -15,7 +16,7 @@ const MODES: { mode: ThemeMode; label: string }[] = [
   { mode: 'dark', label: '다크' },
 ];
 
-export type AppSettings = { family: ThemeFamily; mode: ThemeMode; tour: boolean };
+export type AppSettings = { family: ThemeFamily; mode: ThemeMode; tour: boolean } & AlertPrefs;
 
 type Props = {
   settings: AppSettings;
@@ -24,14 +25,20 @@ type Props = {
   /** Applies every change at once (pressed "저장"). */
   onSave: (settings: AppSettings) => void;
   onSignOut: () => void;
+  /** The save function while there are unsaved edits, otherwise null. */
+  onUnsaved: (save: (() => Promise<boolean>) | null) => void;
   onBack: () => void;
 };
 
 /** App settings, separate from the profile: screen theme, feature guide, account. More (alerts…) can be added here. */
-export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, onBack }: Props) {
+export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, onUnsaved }: Props) {
   const [draft, setDraft] = useState(settings);
   const changed = (Object.keys(draft) as (keyof AppSettings)[]).some((k) => draft[k] !== settings[k]);
   const set = (patch: Partial<AppSettings>) => setDraft((d) => ({ ...d, ...patch }));
+  useEffect(() => {
+    onUnsaved(changed ? async () => (onSave(draft), true) : null);
+  }, [changed, draft]);
+  useEffect(() => () => onUnsaved(null), []);
   return (
     <View style={styles.root}>
       <Text style={s.h1}>설정</Text>
@@ -92,6 +99,21 @@ export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, o
         </View>
       </Section>
 
+      <Section title="알림" note="연습 중 알림은 화면 위쪽에 잠깐 보였다가 사라져요.">
+        <Toggle
+          label="목표 1분 전 알림"
+          detail="연습하다 목표 시간까지 1분 남으면 알려줘요."
+          value={draft.oneMinute}
+          onChange={(oneMinute) => set({ oneMinute })}
+        />
+        <Toggle
+          label="목표 시간 초과 알림"
+          detail="연습 시간이 목표를 넘으면 알려줘요."
+          value={draft.overTime}
+          onChange={(overTime) => set({ overTime })}
+        />
+      </Section>
+
       <Section title="도움말">
         <View style={s.row}>
           <View style={{ flex: 1, gap: 4 }}>
@@ -123,6 +145,28 @@ export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, o
           저장
         </Button>
       </View>
+    </View>
+  );
+}
+
+function Toggle({
+  label,
+  detail,
+  value,
+  onChange,
+}: {
+  label: string;
+  detail: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <View style={s.row}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={s.body}>{label}</Text>
+        <Text style={s.muted}>{detail}</Text>
+      </View>
+      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: c.primary }} />
     </View>
   );
 }

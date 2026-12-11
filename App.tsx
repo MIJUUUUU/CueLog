@@ -23,17 +23,19 @@ import {
   SignOutDialog,
   DeletePageDialog,
   DeleteSessionDialog,
+  UnsavedDialog,
   ViewSettingsDialog,
 } from './src/components/DeckDialogs';
 import PageDrawer from './src/components/PageDrawer';
 import { Button, Icon, s } from './src/components/ui';
 import { remapAnnotations } from './src/core/annotations';
-import { Deck, exampleDeck, newDeck, newPage, Page, Session, uid } from './src/core/model';
+import { Deck, exampleDeck, formatTime, newDeck, newPage, Page, Session, uid } from './src/core/model';
 import { pagesForPdf } from './src/core/pdfPages';
 import { RehearsalClock } from './src/core/timer';
 import { useRehearsalGuards, useRehearsalKeys } from './src/hooks/useRehearsalGuards';
 import { useDeckStore } from './src/hooks/useDeckStore';
 import { useToast } from './src/hooks/useToast';
+import { useAlertPrefs } from './src/hooks/useAlertPrefs';
 import { pickPdf } from './src/platform/pdf';
 import HomeScreen from './src/screens/HomeScreen';
 import RehearsalScreen from './src/screens/RehearsalScreen';
@@ -57,7 +59,16 @@ installTheme();
 const c = theme.colors;
 const MAX_PDF_PAGES = 100;
 type Modal =
-  'create' | 'settings' | 'finish' | 'delete' | 'replacePdf' | 'complete' | 'signOut' | 'deletePage' | 'deleteSession';
+  | 'create'
+  | 'settings'
+  | 'finish'
+  | 'delete'
+  | 'replacePdf'
+  | 'complete'
+  | 'signOut'
+  | 'deletePage'
+  | 'deleteSession'
+  | 'unsaved';
 
 export default function App() {
   const themeMode = useThemeMode();
@@ -140,6 +151,45 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   const fit = wide && screen !== 'profile' && screen !== 'settings';
   const fontSize = deck?.scriptFontSize ?? SCRIPT_FONT.default;
   const snap = clock.current?.snapshot() || { times: {}, total: 0 };
+  const alerts = useAlertPrefs();
+  /** Profile / settings: their save function while they have unsaved edits, and where the user wanted to go. */
+  const unsaved = useRef<(() => Promise<boolean>) | null>(null);
+  const leaveTo = useRef<(() => void) | null>(null);
+  /** Run a navigation, but first ask about unsaved profile / settings edits. */
+  function leave(action: () => void) {
+    if ((screen === 'profile' || screen === 'settings') && unsaved.current) {
+      leaveTo.current = action;
+      setModal('unsaved');
+    } else action();
+  }
+  function finishLeave(save: boolean) {
+    const go = leaveTo.current;
+    leaveTo.current = null;
+    const run = () => {
+      unsaved.current = null;
+      setModal(null);
+      go?.();
+    };
+    if (!save || !unsaved.current) return run();
+    void unsaved.current().then((ok) => (ok ? run() : setModal(null)));
+  }
+  /** Rehearsal alerts already shown in this run (reset when a rehearsal starts). */
+  const warned = useRef({ oneMinute: false, overTime: false });
+  const seconds = Math.floor(snap.total / 1000);
+  useEffect(() => {
+    if (!live || !deck) return;
+    const target = deck.target * 1000;
+    if (alerts.prefs.oneMinute && !warned.current.oneMinute && target > 60000) {
+      if (snap.total >= target - 60000 && snap.total < target) {
+        warned.current.oneMinute = true;
+        notify('목표 시간까지 1분 남았어요.', 'info');
+      }
+    }
+    if (alerts.prefs.overTime && !warned.current.overTime && snap.total >= target) {
+      warned.current.overTime = true;
+      notify(`목표 시간 ${formatTime(target)}을 넘었어요.`, 'error');
+    }
+  }, [live, seconds]);
   const running = !!clock.current?.running;
   const rerender = () => setTick((v) => v + 1);
   const closeOverlays = () => {
@@ -242,6 +292,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     themeMode.changeFamily(next.family);
     themeMode.change(next.mode);
     setTourOn(next.tour);
+    alerts.save({ oneMinute: next.oneMinute, overTime: next.overTime });
     notify('설정을 저장했어요.', 'success');
   }
   async function signOut() {
@@ -404,6 +455,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     closeOverlays();
     setPageIndex(0);
     clock.current = new RehearsalClock(deck.pages[0].id);
+    warned.current = { oneMinute: false, overTime: false };
     clock.current.resume();
     setScreen(mode);
     setModal(null);
@@ -469,13 +521,13 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
         status={status}
         savedAt={store.savedAt}
         leaving={leaving}
-        onHome={() => void goHome()}
+        onHome={() => leave(() => void goHome())}
         onOpenViewSettings={() => setModal('settings')}
         onFinish={() => setModal('finish')}
-        onProfile={() => void openProfile()}
-        onSettings={() => void openProfile('settings')}
+        onProfile={() => leave(() => void openProfile())}
+        onSettings={() => leave(() => void openProfile('settings'))}
         onToggleTheme={themeMode.toggle}
-        onSignOut={() => !live && setModal('signOut')}
+        onSignOut={() => !live && leave(() => setModal('signOut'))}
       />
       {store.loadFailed && (
         <View style={styles.notice}>
@@ -508,16 +560,18 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
             user={auth.user}
             decks={decks}
             onSave={saveProfile}
-            onSignOut={() => setModal('signOut')}
+            onSignOut={() => leave(() => setModal('signOut'))}
+            onUnsaved={(save) => (unsaved.current = save)}
             onBack={() => setScreen('home')}
           />
         )}
         {screen === 'settings' && (
           <SettingsScreen
-            settings={{ family: themeMode.family, mode: themeMode.mode, tour: isTourOn() }}
+            settings={{ family: themeMode.family, mode: themeMode.mode, tour: isTourOn(), ...alerts.prefs }}
             webOnly={!canChangeTheme}
             onSave={saveAppSettings}
-            onSignOut={() => setModal('signOut')}
+            onSignOut={() => leave(() => setModal('signOut'))}
+            onUnsaved={(save) => (unsaved.current = save)}
             onBack={() => setScreen('home')}
           />
         )}
@@ -665,6 +719,15 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
       <DeleteDeckDialog {...dialog('delete')} onConfirm={deleteDeck} />
       <SignOutDialog {...dialog('signOut')} onConfirm={() => void signOut()} />
       <DeleteSessionDialog {...dialog('deleteSession')} onConfirm={() => result && deleteSession(result)} />
+      <UnsavedDialog
+        {...dialog('unsaved')}
+        onClose={() => {
+          leaveTo.current = null;
+          setModal(null);
+        }}
+        onDiscard={() => finishLeave(false)}
+        onSave={() => finishLeave(true)}
+      />
       <DeletePageDialog
         {...dialog('deletePage')}
         pageNumber={pendingDelete + 1}

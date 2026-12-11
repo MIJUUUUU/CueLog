@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar, CharacterPicker, ProviderBadge, providerLabel } from '../components/Avatar';
 import { Button, Dialog, Field, Icon, s } from '../components/ui';
@@ -14,6 +14,8 @@ type Props = {
   /** Applies every change at once (pressed "저장"). Resolves '' on success or an error message. */
   onSave: (changes: { name: string; avatar: number }) => Promise<string>;
   onSignOut: () => void;
+  /** The save function while there are unsaved edits, otherwise null. */
+  onUnsaved: (save: (() => Promise<boolean>) | null) => void;
   onBack: () => void;
 };
 
@@ -28,9 +30,16 @@ export default function ProfileScreen(props: Props) {
   const changed = name.trim() !== user.name || avatar !== (user.avatar ?? 0);
   async function save() {
     setSaving(true);
-    setError(await props.onSave({ name, avatar }));
+    const message = await props.onSave({ name, avatar });
+    setError(message);
     setSaving(false);
+    return !message;
   }
+  // Tell the app about unsaved edits, so leaving this page can ask "저장할까요?" first.
+  useEffect(() => {
+    props.onUnsaved(changed ? save : null);
+  }, [changed, name, avatar]);
+  useEffect(() => () => props.onUnsaved(null), []);
   const sessions = decks.reduce((sum, d) => sum + d.sessions.length, 0);
   return (
     <View style={styles.root}>

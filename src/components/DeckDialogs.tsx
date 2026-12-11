@@ -423,6 +423,24 @@ export function DeleteSessionDialog({ onConfirm, ...base }: Base & { onConfirm: 
   );
 }
 
+export function UnsavedDialog({ onDiscard, onSave, ...base }: Base & { onDiscard: () => void; onSave: () => void }) {
+  return (
+    <Dialog
+      {...base}
+      title="변경 사항을 저장할까요?"
+      icon="save"
+      footerStart={
+        <Pressable accessibilityRole="button" onPress={onDiscard} style={styles.dangerLink}>
+          <Text style={styles.dangerText}>저장하지 않고 나가기</Text>
+        </Pressable>
+      }
+      footer={<ConfirmFooter label="저장하고 나가기" icon="check" onCancel={base.onClose} onConfirm={onSave} />}
+    >
+      <Text style={s.body}>저장하지 않은 변경 사항이 있어요. 나가기 전에 저장하지 않으면 사라져요.</Text>
+    </Dialog>
+  );
+}
+
 const styles = StyleSheet.create({
   titleInput: {
     height: 52,
