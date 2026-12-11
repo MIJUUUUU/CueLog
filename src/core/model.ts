@@ -7,6 +7,7 @@ export type Annotation = {
   memo: string;
   bold?: boolean;
   underline?: boolean;
+  strike?: boolean;
   size?: number;
   /** Text color of the marked words (drag-select toolbar). */
   textColor?: 'red' | 'blue' | 'green';

@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import FitScroll from '../components/FitScroll';
-import ScriptReader from '../components/ScriptReader';
+import FormatBar, { NumberField } from '../components/FormatBar';
 import SlidePane from '../components/SlidePane';
 import { Button, Dialog, Icon, IconButton, s } from '../components/ui';
+import { applyStyle, selectionStyle, StylePatch } from '../core/annotations';
 import { Annotation, Deck, formatTime, Page, Session } from '../core/model';
+import ScriptEditor from '../platform/ScriptEditor';
+import { TextRange } from '../platform/scriptEditorTypes';
 import { theme } from '../theme';
 import { RehearsalMode, SCRIPT_FONT } from './types';
 import { shared, workSheetLayout } from './styles';
@@ -22,11 +25,10 @@ type Props = {
   /** Fill the window without page scroll; only the script area scrolls. */
   fit: boolean;
   fontSize: number;
-  formatOpen: boolean;
   leaving: boolean;
   importing: boolean;
-  onToggleFormat: () => void;
-  onChangeFontSize: (delta: number) => void;
+  /** Absolute base size in px. */
+  onChangeFontSize: (px: number) => void;
   onTogglePages: () => void;
   onOpenSettings: () => void;
   onRequestComplete: () => void;
@@ -45,6 +47,21 @@ export default function WorkspaceScreen(props: Props) {
   const written = deck.pages.filter((p) => p.script.trim()).length;
   const [historyOpen, setHistoryOpen] = useState(false);
   const hasHistory = !editing && deck.sessions.length > 0;
+  const [selection, setSelection] = useState<TextRange | null>(null);
+  const onSelect = useCallback((range: TextRange | null) => setSelection(range), []);
+  useEffect(() => setSelection(null), [page.id, mode]);
+  const annotations = page.annotations || [];
+  const selected = useMemo(
+    () =>
+      selection && selection.end <= page.script.length
+        ? selectionStyle(page.script, annotations, selection.start, selection.end)
+        : null,
+    [selection, page.script, annotations],
+  );
+  function apply(patch: StylePatch) {
+    if (selection)
+      props.onChangeAnnotations(applyStyle(page.script, annotations, selection.start, selection.end, patch));
+  }
   return (
     <View style={fit ? styles.fitRoot : { gap: 20 }}>
       <View style={[s.row, { flexWrap: 'wrap' }]}>
@@ -116,49 +133,41 @@ export default function WorkspaceScreen(props: Props) {
           />
         </View>
         <View style={shared.sheetHalf}>
-          <ScriptHeading
-            open={props.formatOpen}
-            fontSize={fontSize}
-            showHint={!editing}
-            onToggle={props.onToggleFormat}
-            onChangeFontSize={props.onChangeFontSize}
-          />
-          <FitScroll fit={fit} style={{ padding: wide ? 28 : 20, gap: 20 }}>
-            {editing ? (
-              <>
-                <TextInput
-                  accessibilityLabel={`${pageIndex + 1}쪽 발표 대본`}
-                  editable={!props.leaving}
-                  multiline
-                  textAlignVertical="top"
-                  placeholder="왼쪽 자료를 보며 이 페이지에서 할 말을 적어주세요."
-                  placeholderTextColor="#7B8799"
-                  value={page.script}
-                  onChangeText={props.onChangeScript}
-                  style={[styles.scriptInput, fit && styles.scriptInputFit, { fontSize, lineHeight: fontSize * 1.75 }]}
-                />
-                {!!page.annotations?.length && (
-                  <Text style={s.muted}>
-                    표시된 문장을 고치면 해당 형광펜·메모가 지워져요. 다른 문장의 표시는 유지돼요.
-                  </Text>
-                )}
-              </>
-            ) : (
-              <>
-                <ScriptReader
-                  key={page.id}
-                  text={page.script}
-                  annotations={page.annotations}
-                  fontSize={fontSize}
-                  advancedOpen={props.formatOpen}
-                  onChange={props.onChangeAnnotations}
-                />
-                {!!page.note && (
-                  <View style={shared.note}>
-                    <Text style={s.muted}>{page.note}</Text>
-                  </View>
-                )}
-              </>
+          <View style={shared.sheetHeading}>
+            <Text style={s.label}>발표 대본</Text>
+            <NumberField
+              label="본문 크기"
+              accessibilityLabel={`대본 글자 크기 (${SCRIPT_FONT.min}~${SCRIPT_FONT.max})`}
+              value={fontSize}
+              min={SCRIPT_FONT.min}
+              max={SCRIPT_FONT.max}
+              onCommit={props.onChangeFontSize}
+            />
+          </View>
+          <FormatBar fontSize={fontSize} selected={selected} onApply={apply} />
+          <FitScroll fit={fit} style={{ padding: wide ? 20 : 12, gap: 20 }}>
+            <ScriptEditor
+              key={page.id}
+              text={page.script}
+              annotations={annotations}
+              fontSize={fontSize}
+              editable={editing && !props.leaving}
+              label={`${pageIndex + 1}쪽 발표 대본`}
+              placeholder="왼쪽 자료를 보며 이 페이지에서 할 말을 적어주세요. 글자를 드래그하면 위의 서식 바로 꾸밀 수 있어요."
+              onChangeText={props.onChangeScript}
+              onSelect={onSelect}
+              onShortcut={(format) => {
+                const style = selected || {};
+                if (format === 'bold') apply({ bold: !style.bold });
+                if (format === 'underline') apply({ underline: !style.underline });
+                if (format === 'strike') apply({ strike: !style.strike });
+                if (format === 'highlight') apply({ color: style.color === 'yellow' ? 'none' : 'yellow' });
+              }}
+            />
+            {!editing && !!page.note && (
+              <View style={shared.note}>
+                <Text style={s.muted}>{page.note}</Text>
+              </View>
             )}
           </FitScroll>
         </View>
@@ -178,59 +187,6 @@ export default function WorkspaceScreen(props: Props) {
           }}
         />
       </Dialog>
-    </View>
-  );
-}
-
-function ScriptHeading({
-  open,
-  fontSize,
-  showHint,
-  onToggle,
-  onChangeFontSize,
-}: {
-  open: boolean;
-  fontSize: number;
-  showHint: boolean;
-  onToggle: () => void;
-  onChangeFontSize: (delta: number) => void;
-}) {
-  // nativeID lets the web selection toolbar ignore clicks inside this panel.
-  return (
-    <View nativeID="script-format-controls" style={styles.formatHeader}>
-      <View style={shared.sheetHeading}>
-        <Text style={s.label}>발표 대본</Text>
-        <IconButton name="edit-3" label="대본 서식 설정" size={16} onPress={onToggle} />
-      </View>
-      {open && (
-        <View style={styles.formatPanel}>
-          <Text style={s.label}>대본 글자 크기</Text>
-          <View style={styles.fontControls}>
-            <Button
-              compact
-              variant="ghost"
-              disabled={fontSize <= SCRIPT_FONT.min}
-              onPress={() => onChangeFontSize(-SCRIPT_FONT.step)}
-            >
-              A−
-            </Button>
-            <Text style={[s.muted, styles.fontValue]}>{fontSize}</Text>
-            <Button
-              compact
-              variant="ghost"
-              disabled={fontSize >= SCRIPT_FONT.max}
-              onPress={() => onChangeFontSize(SCRIPT_FONT.step)}
-            >
-              A+
-            </Button>
-          </View>
-          {showHint && (
-            <Text style={[s.muted, { fontSize: 12, lineHeight: 18 }]}>
-              이 창을 연 채로 문장을 드래그하면 형광펜·굵게·메모도 쓸 수 있어요.
-            </Text>
-          )}
-        </View>
-      )}
     </View>
   );
 }
@@ -259,27 +215,4 @@ function SessionList({ deck, onOpen }: { deck: Deck; onOpen: (session: Session) 
 
 const styles = StyleSheet.create({
   fitRoot: { flex: 1, minHeight: 0, gap: 16 },
-  scriptInput: { flex: 1, minHeight: 380, color: c.text, padding: 8 },
-  scriptInputFit: { minHeight: 0 },
-  formatHeader: { position: 'relative', zIndex: 10 },
-  formatPanel: {
-    position: 'absolute',
-    top: 52,
-    right: 14,
-    width: 260,
-    maxWidth: '90%',
-    padding: 16,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: theme.glass.rim,
-    borderRadius: 14,
-    backgroundColor: theme.glass.panel,
-    shadowColor: '#1E293B',
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
-  },
-  fontControls: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  fontValue: { minWidth: 26, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });

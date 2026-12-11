@@ -1,77 +1,60 @@
-import React, { useRef } from 'react';
-import { ScriptSelection, SelectionAnchor } from '../core/selection';
+import React from 'react';
+import { runs } from '../core/annotations';
+import { theme } from '../theme';
 import { Annotation } from '../core/model';
-import { highlightColors, segments, textColors } from '../core/annotations';
+import { SelectionAnchor } from '../core/selection';
+
 export type ScriptTextProps = {
   text: string;
   annotations: Annotation[];
   fontSize: number;
-  onSelect?: (range: ScriptSelection) => void;
-  onAnnotation?: (id: string, anchor?: SelectionAnchor) => void;
+  /** Tapping marked text that has a memo. */
+  onMemo?: (memo: string, anchor?: SelectionAnchor) => void;
 };
-export default function ScriptText({ text, annotations, fontSize, onSelect, onAnnotation }: ScriptTextProps) {
-  const root = useRef<HTMLDivElement>(null);
-  function selected() {
-    if (!onSelect || !root.current) return;
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
-    const range = selection.getRangeAt(0);
-    if (!root.current.contains(range.startContainer) || !root.current.contains(range.endContainer)) return;
-    const prefix = document.createRange();
-    prefix.selectNodeContents(root.current);
-    prefix.setEnd(range.startContainer, range.startOffset);
-    const start = prefix.toString().length;
-    const end = start + range.toString().length;
-    if (end > start && end <= text.length) {
-      const rect = range.getBoundingClientRect();
-      onSelect({ start, end, anchor: { left: rect.left, top: rect.top, bottom: rect.bottom } });
-    }
-  }
+
+/** Read-only marked script (rehearsal). */
+export default function ScriptText({ text, annotations, fontSize, onMemo }: ScriptTextProps) {
   return (
     <div
-      ref={root}
-      onPointerUp={selected}
-      onTouchEnd={selected}
-      onKeyUp={selected}
       style={{
-        fontFamily: 'inherit',
         fontSize,
-        lineHeight: 1.85,
-        color: '#191F28',
+        lineHeight: 1.75,
+        color: theme.colors.text,
         whiteSpace: 'pre-wrap',
         overflowWrap: 'anywhere',
-        userSelect: 'text',
-        minHeight: 180,
+        padding: 8,
       }}
     >
-      {segments(text, annotations).map((part) => (
-        <span
-          key={part.start}
-          onClick={(e) => {
-            if (window.getSelection()?.isCollapsed && part.annotation) {
-              const rect = e.currentTarget.getBoundingClientRect();
-              onAnnotation?.(part.annotation.id, { left: rect.left, top: rect.top, bottom: rect.bottom });
+      {runs(text, annotations).map(({ start, text: part, style }) => {
+        const lines = [style.underline && 'underline', style.strike && 'line-through'].filter(Boolean).join(' ');
+        return (
+          <span
+            key={start}
+            title={style.memo || undefined}
+            onClick={
+              style.memo && onMemo
+                ? (e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    onMemo(style.memo!, { left: r.left, top: r.top, bottom: r.bottom });
+                  }
+                : undefined
             }
-          }}
-          title={part.annotation?.memo || undefined}
-          style={
-            part.annotation
-              ? {
-                  backgroundColor: highlightColors[part.annotation.color],
-                  color: part.annotation.textColor ? textColors[part.annotation.textColor] : undefined,
-                  fontWeight: part.annotation.bold ? 700 : 400,
-                  fontSize: fontSize * (part.annotation.size || 1),
-                  textDecoration: part.annotation.underline ? 'underline' : undefined,
-                  borderBottom: part.annotation.memo ? '2px solid #2563EB' : undefined,
-                  borderRadius: 2,
-                  cursor: onAnnotation ? 'pointer' : 'text',
-                }
-              : undefined
-          }
-        >
-          {part.text}
-        </span>
-      ))}
+            style={{
+              backgroundColor: style.color ? theme.marks[style.color] : undefined,
+              color: style.textColor ? theme.ink[style.textColor] : undefined,
+              fontWeight: style.bold ? 700 : undefined,
+              fontSize: style.size ? Math.round(fontSize * style.size) : undefined,
+              textDecoration: lines || undefined,
+              textDecorationThickness: lines ? 2 : undefined,
+              borderBottom: style.memo ? `2px dotted ${theme.colors.primary}` : undefined,
+              borderRadius: style.color ? 3 : undefined,
+              cursor: style.memo && onMemo ? 'pointer' : undefined,
+            }}
+          >
+            {part}
+          </span>
+        );
+      })}
     </div>
   );
 }
