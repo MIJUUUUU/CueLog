@@ -36,7 +36,7 @@ export function IconButton({
       onPress={onPress}
       style={({ pressed, hovered }: any) => [
         s.iconButton,
-        (pressed || hovered) && { backgroundColor: 'rgba(230, 238, 248, 0.58)' },
+        (pressed || hovered) && { backgroundColor: theme.glass.hover },
       ]}
     >
       <Icon name={name} color={c.text} size={size} />
@@ -63,7 +63,7 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const [focus, setFocus] = useState(false);
-  const color = variant === 'primary' ? '#fff' : variant === 'danger' ? c.danger : c.text;
+  const color = variant === 'primary' ? theme.glass.primaryText : variant === 'danger' ? c.danger : c.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -77,18 +77,18 @@ export function Button({
         const backgroundColor =
           variant === 'primary'
             ? pressed
-              ? 'rgba(43, 61, 87, 0.95)'
+              ? theme.glass.primaryPressed
               : hovered
-                ? 'rgba(47, 68, 98, 0.93)'
+                ? theme.glass.primaryHover
                 : theme.glass.primary
             : variant === 'danger'
               ? pressed
-                ? 'rgba(253, 226, 226, 0.86)'
-                : 'rgba(255, 239, 239, 0.65)'
+                ? theme.glass.dangerPressed
+                : theme.glass.danger
               : pressed
-                ? 'rgba(219, 230, 244, 0.86)'
+                ? theme.glass.secondaryPressed
                 : hovered
-                  ? 'rgba(231, 239, 250, 0.83)'
+                  ? theme.glass.secondaryHover
                   : variant === 'ghost'
                     ? theme.glass.ghost
                     : theme.glass.secondary;
@@ -97,7 +97,7 @@ export function Button({
           {
             paddingHorizontal: compact ? 12 : 20,
             backgroundColor,
-            borderColor: focus ? c.primary : variant === 'primary' ? theme.glass.rim : 'rgba(115, 136, 163, 0.32)',
+            borderColor: focus ? c.primary : variant === 'primary' ? theme.glass.rim : theme.glass.line,
             opacity: disabled || loading ? 0.48 : 1,
           },
           Platform.OS === 'web' &&
@@ -159,9 +159,8 @@ export function Dialog({
               ({
                 backdropFilter: 'blur(24px) saturate(145%)',
                 WebkitBackdropFilter: 'blur(24px) saturate(145%)',
-                backgroundImage:
-                  'linear-gradient(140deg, rgba(255,255,255,.78), rgba(226,237,255,.67) 65%, rgba(241,229,250,.64))',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,.95), 0 24px 64px rgba(24,38,60,.22)',
+                backgroundImage: theme.glass.dialog,
+                boxShadow: `inset 0 1px 0 ${theme.glass.rim}, 0 24px 64px rgba(10,16,28,.28)`,
               } as any),
           ]}
         >
@@ -219,12 +218,12 @@ export const s = StyleSheet.create({
   input: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: 'rgba(115,136,163,.46)',
+    borderColor: theme.glass.inputLine,
     borderRadius: 12,
     padding: 12,
     fontSize: 16,
     color: c.text,
-    backgroundColor: 'rgba(255,255,255,.67)',
+    backgroundColor: theme.glass.input,
   },
   scrim: { flex: 1, backgroundColor: theme.glass.scrim, alignItems: 'center', justifyContent: 'center', padding: 24 },
   dialog: {
@@ -249,13 +248,13 @@ export const s = StyleSheet.create({
     maxWidth: '90%',
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#191F28',
+    backgroundColor: c.toast,
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 12,
     elevation: 20,
   },
-  modalToastText: { color: '#fff', fontSize: 14, lineHeight: 20 },
+  modalToastText: { color: c.toastText, fontSize: 14, lineHeight: 20 },
   panel: {
     backgroundColor: c.surface,
     borderRadius: theme.cardRadius,

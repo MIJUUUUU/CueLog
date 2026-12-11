@@ -12,11 +12,13 @@ const LOAD_ERROR = '저장소를 열지 못했어요. 새로고침 후 다시 �
  * - Saves run one at a time, in order.
  * - `flush()` waits until the latest decks are saved (used before leaving the editor).
  */
-export function useDeckStore(notify: (text: string) => void) {
+export function useDeckStore(notify: (text: string, kind?: 'error') => void) {
   const [decks, setDecks] = useState<Deck[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState('');
+  /** When the latest change reached storage. The header shows it quietly instead of a message per save. */
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const saveQueue = useRef(Promise.resolve());
   const latest = useRef(decks);
   const savedSnapshot = useRef<Deck[] | null>(null);
@@ -35,14 +37,14 @@ export function useDeckStore(notify: (text: string) => void) {
         savedSnapshot.current = snapshot;
         if (latest.current === snapshot) {
           setStatus('');
-          notify('저장되었습니다');
+          setSavedAt(Date.now());
         }
         return true;
       })
       .catch(() => {
         if (latest.current === snapshot) {
           setStatus(SAVE_ERROR);
-          notify(SAVE_ERROR);
+          notify(SAVE_ERROR, 'error');
         }
         return false;
       });
@@ -121,5 +123,5 @@ export function useDeckStore(notify: (text: string) => void) {
     }
   }
 
-  return { decks, setDecks, loaded, loadFailed, status, setStatus, reload, flush };
+  return { decks, setDecks, loaded, loadFailed, status, setStatus, savedAt, reload, flush };
 }

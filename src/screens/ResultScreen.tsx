@@ -109,7 +109,7 @@ function describeDifference(ms: number) {
 }
 
 const styles = StyleSheet.create({
-  tableHead: { padding: 20, backgroundColor: '#F2F5F9' },
+  tableHead: { padding: 20, backgroundColor: c.subtle },
   tableRow: { padding: 20, borderBottomWidth: 1, borderColor: c.border },
   cell: { width: 76, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

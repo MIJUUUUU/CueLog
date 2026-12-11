@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SelectionAnchor, toolbarPosition } from '../core/selection';
+import { theme } from '../theme';
 export default function SelectionTools({
   anchor,
   children,
@@ -58,8 +59,8 @@ export default function SelectionTools({
         maxWidth: 'calc(100vw - 16px)',
         maxHeight: 'calc(100vh - 16px)',
         overflowY: 'auto',
-        background: '#fff',
-        border: '1px solid #E5E8EB',
+        background: theme.colors.surface,
+        border: `1px solid ${theme.colors.border}`,
         borderRadius: 26,
         boxShadow: '0 8px 30px rgba(25,31,40,.16)',
       }}

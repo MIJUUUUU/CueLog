@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 
-const TOAST_DURATION = 2500;
+const TOAST_DURATION = 2800;
+export type ToastKind = 'info' | 'success' | 'error';
+export type Toast = { text: string; kind: ToastKind; id: number };
 
+/** One snackbar at a time; a new message replaces the old one. */
 export function useToast() {
-  const [message, setMessage] = useState<{ text: string; id: number } | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
   const toastId = useRef(0);
-  const notify = (text: string) => setMessage({ text, id: ++toastId.current });
+  const notify = (text: string, kind: ToastKind = 'info') => setToast({ text, kind, id: ++toastId.current });
   useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(null), TOAST_DURATION);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), toast.kind === 'error' ? TOAST_DURATION * 1.6 : TOAST_DURATION);
     return () => clearTimeout(timer);
-  }, [message?.id]);
-  return { message: message?.text ?? '', notify };
+  }, [toast?.id]);
+  return { toast, message: toast?.text ?? '', notify, dismiss: () => setToast(null) };
 }

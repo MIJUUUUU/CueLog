@@ -5,7 +5,13 @@ const c = theme.colors;
 
 /** Styles shared by more than one screen. */
 export const shared = StyleSheet.create({
-  workSheet: { backgroundColor: '#fff', borderWidth: 1, borderColor: c.border, borderRadius: 18, overflow: 'hidden' },
+  workSheet: {
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
   sheetHalf: { flex: 1, minWidth: 0, minHeight: 0 },
   sheetDivider: { borderRightWidth: 1, borderRightColor: c.border },
   sheetHeading: {

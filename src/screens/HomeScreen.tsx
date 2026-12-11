@@ -67,7 +67,7 @@ export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExa
               accessibilityRole="button"
               accessibilityLabel={`${d.title} 열기`}
               onPress={() => onOpen(d)}
-              style={({ hovered }: any) => [shared.listRow, hovered && { backgroundColor: '#F8FAFD' }]}
+              style={({ hovered }: any) => [shared.listRow, hovered && { backgroundColor: c.subtle }]}
             >
               <View style={{ flex: 1, gap: 8 }}>
                 <Text style={[s.body, { fontWeight: '600' }]}>{d.title}</Text>
@@ -87,7 +87,7 @@ export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExa
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: '#fff', alignItems: 'center', gap: 24 },
+  hero: { backgroundColor: c.surface, alignItems: 'center', gap: 24 },
   empty: {
     alignItems: 'center',
     gap: 12,
@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 16,
-    backgroundColor: '#fff',
+    backgroundColor: c.surface,
   },
 });
