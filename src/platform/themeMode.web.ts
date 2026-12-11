@@ -25,7 +25,8 @@ ${dark}{${root}:not([data-theme="light"]){${cssVariables(night)}color-scheme:dar
   // The default family comes first so the others override it.
   // Keyboard focus rings follow the theme instead of the browser's default blue.
   style.textContent =
-    rules.join('\n') + '\nhtml,body{background:var(--c-surface);}\n:focus-visible{outline-color:var(--c-primary);}';
+    rules.join('\n') +
+    '\nhtml,body{background:var(--c-surface);}\n:focus-visible{outline-color:var(--c-primary);}[aria-modal="true"]:focus{outline:none;}div[tabindex="0"]:empty:focus{outline:none;}';
   document.head.appendChild(style);
   applyMode(getThemeMode());
   applyFamily(getThemeFamily());

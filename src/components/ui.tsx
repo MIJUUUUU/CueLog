@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Modal,
   Platform,
   Pressable,
@@ -135,47 +136,93 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
     </View>
   );
 }
+/**
+ * Popup card: title (+ one-line description) with a small × at the top right, content, and a footer.
+ * `footer` sits at the bottom right (e.g. [취소] [저장]); `footerStart` at the bottom left (e.g. a small delete).
+ * Clicking the dimmed background or pressing Esc closes it. Opens with a slight scale-up.
+ */
 export function Dialog({
   visible,
   title,
+  description,
+  icon,
+  tone = 'default',
   children,
+  footer,
+  footerStart,
   onClose,
   toast,
 }: {
   visible: boolean;
   title: string;
-  children: React.ReactNode;
+  description?: string;
+  /** Small icon in a soft circle next to the title. `danger` tints it red. */
+  icon?: IconName;
+  tone?: 'default' | 'danger';
+  children?: React.ReactNode;
+  footer?: React.ReactNode;
+  footerStart?: React.ReactNode;
   onClose: () => void;
   toast?: string;
 }) {
+  const appear = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!visible) return;
+    appear.setValue(0);
+    Animated.spring(appear, {
+      toValue: 1,
+      friction: 8,
+      tension: 110,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [visible, appear]);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={s.scrim}>
-        <View
+      <View
+        {...({ dataSet: { dialogScrim: '1' } } as any)}
+        style={[
+          s.scrim,
+          Platform.OS === 'web' && ({ backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' } as any),
+        ]}
+      >
+        <Pressable accessible={false} onPress={onClose} style={StyleSheet.absoluteFill} />
+        <Animated.View
           accessibilityViewIsModal
           style={[
             s.dialog,
-            Platform.OS === 'web' &&
-              ({
-                backdropFilter: 'blur(24px) saturate(145%)',
-                WebkitBackdropFilter: 'blur(24px) saturate(145%)',
-                backgroundImage: theme.glass.dialog,
-                boxShadow: `inset 0 1px 0 ${theme.glass.rim}, 0 24px 64px rgba(10,16,28,.28)`,
-              } as any),
+            {
+              opacity: appear,
+              transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
+            },
           ]}
         >
-          <View style={s.row}>
-            <Text accessibilityRole="header" style={s.h2}>
-              {title}
-            </Text>
-            <Button compact variant="ghost" onPress={onClose}>
-              닫기
-            </Button>
+          <View style={s.dialogHead}>
+            {icon && (
+              <View style={[s.dialogIcon, tone === 'danger' && { backgroundColor: theme.glass.danger }]}>
+                <Icon name={icon} size={20} color={tone === 'danger' ? c.danger : c.primary} />
+              </View>
+            )}
+            <View style={{ flex: 1, gap: 4, paddingTop: icon ? 2 : 0 }}>
+              <Text accessibilityRole="header" style={s.h2}>
+                {title}
+              </Text>
+              {!!description && <Text style={s.muted}>{description}</Text>}
+            </View>
+            <IconButton name="x" label="닫기" size={18} onPress={onClose} />
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 20 }}>
-            {children}
-          </ScrollView>
-        </View>
+          {children != null && (
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 18 }}>
+              {children}
+            </ScrollView>
+          )}
+          {(footer || footerStart) && (
+            <View style={s.dialogFooter}>
+              {footerStart}
+              <View style={{ flex: 1 }} />
+              {footer}
+            </View>
+          )}
+        </Animated.View>
         {!!toast && (
           <View pointerEvents="none" accessibilityLiveRegion="polite" style={s.modalToast}>
             <Text style={s.modalToastText}>{toast}</Text>
@@ -228,19 +275,37 @@ export const s = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: theme.glass.scrim, alignItems: 'center', justifyContent: 'center', padding: 24 },
   dialog: {
     width: '100%',
-    maxWidth: 520,
+    maxWidth: 480,
     maxHeight: '90%',
-    backgroundColor: theme.glass.panel,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: theme.glass.rim,
+    borderColor: c.border,
     borderRadius: 24,
     padding: 24,
-    gap: 24,
-    shadowColor: '#1E293B',
+    gap: 22,
+    shadowColor: '#0B1220',
     shadowOpacity: 0.18,
-    shadowRadius: 28,
+    shadowRadius: 32,
     shadowOffset: { width: 0, height: 16 },
     elevation: 12,
+  },
+  dialogHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginRight: -8, marginTop: -6 },
+  dialogFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderColor: c.border,
+  },
+  dialogIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.soft,
   },
   modalToast: {
     position: 'absolute',
