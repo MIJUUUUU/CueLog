@@ -461,9 +461,10 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     if (!deck || deck.status !== 'ready') return;
     closeOverlays();
     setPageIndex(0);
-    clock.current = new RehearsalClock(deck.pages[0].id);
     warned.current = { oneMinute: false, overTime: false };
-    clock.current.resume();
+    // 실전 is the real presentation: no timer and no record. 연습 times every page.
+    clock.current = mode === 'practice' ? new RehearsalClock(deck.pages[0].id) : null;
+    clock.current?.resume();
     setScreen(mode);
     setModal(null);
   }
@@ -475,7 +476,13 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     rerender();
   }
   function finish() {
-    if (!deck || !clock.current) return;
+    if (!deck) return;
+    if (screen === 'present') {
+      setModal(null);
+      setScreen(deck.status === 'ready' ? 'ready' : 'editor');
+      return;
+    }
+    if (!clock.current) return;
     clock.current.pause();
     const snapshot = clock.current.snapshot();
     const session: Session = {
@@ -486,7 +493,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
       times: { ...Object.fromEntries(deck.pages.map((p) => [p.id, 0])), ...snapshot.times },
       checks: [...clock.current.checks],
       complete: deck.pages.every((p) => (snapshot.times[p.id] || 0) >= 1000),
-      mode: screen === 'present' ? 'present' : 'practice',
+      mode: 'practice',
       pageTitles: Object.fromEntries(deck.pages.map((p) => [p.id, p.title])),
       target: deck.target,
     };
@@ -690,7 +697,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
       {live ? (
         <ViewSettingsDialog
           {...dialog('settings')}
-          showTimerOption={screen === 'present'}
+          showTimerOption={false}
           scriptOnly={scriptOnly}
           showTimer={showTimer}
           showMemos={showMemos}
@@ -711,7 +718,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
           onDelete={() => setModal('delete')}
         />
       )}
-      <FinishDialog {...dialog('finish')} onConfirm={finish} />
+      <FinishDialog {...dialog('finish')} live={screen === 'present'} onConfirm={finish} />
       <CompleteDialog
         {...dialog('complete')}
         emptyPages={deck?.pages.filter((p) => !p.script.trim()).length ?? 0}

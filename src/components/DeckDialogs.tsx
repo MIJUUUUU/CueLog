@@ -299,7 +299,18 @@ function ConfirmFooter({
   );
 }
 
-export function FinishDialog({ onConfirm, ...base }: Base & { onConfirm: () => void }) {
+export function FinishDialog({ live, onConfirm, ...base }: Base & { live?: boolean; onConfirm: () => void }) {
+  if (live)
+    return (
+      <Dialog
+        {...base}
+        title="발표를 마칠까요?"
+        icon="flag"
+        footer={<ConfirmFooter cancel="계속하기" label="발표 종료" onCancel={base.onClose} onConfirm={onConfirm} />}
+      >
+        <Text style={s.body}>실전은 기록을 남기지 않아요. 대본 화면으로 돌아가요.</Text>
+      </Dialog>
+    );
   return (
     <Dialog
       {...base}

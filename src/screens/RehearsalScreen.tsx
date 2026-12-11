@@ -51,7 +51,7 @@ export default function RehearsalScreen(props: Props) {
             {pageIndex + 1} / {deck.pages.length}쪽 · {page.title}
           </Text>
         </View>
-        {(practice ? props.practiceView.showTimer : props.showTimer) && (
+        {practice && props.practiceView.showTimer && (
           <View style={{ alignItems: 'flex-end', gap: 4 }}>
             <Text style={[shared.clock, overTarget && { color: c.warning }]}>
               {formatTime(total)}
@@ -103,6 +103,12 @@ export default function RehearsalScreen(props: Props) {
             다음 페이지
           </Button>
         </View>
+        {/* 실전: just where you are; 연습: this page's time if turned on */}
+        {!practice && (
+          <Text style={s.muted}>
+            {pageIndex + 1} / {deck.pages.length}쪽
+          </Text>
+        )}
         {practice && props.practiceView.showPageTime && (
           <Text style={s.muted}>
             이 페이지 {formatTime(props.pageTime)}
@@ -115,17 +121,21 @@ export default function RehearsalScreen(props: Props) {
               체크 {props.checkCount || ''}
             </Button>
           )}
-          <Button icon={running ? 'pause' : 'play'} onPress={props.onToggleRunning}>
-            {running ? '일시정지' : '계속하기'}
-          </Button>
+          {practice && (
+            <Button icon={running ? 'pause' : 'play'} onPress={props.onToggleRunning}>
+              {running ? '일시정지' : '계속하기'}
+            </Button>
+          )}
           <Button variant="primary" onPress={props.onFinish}>
-            발표 마치기
+            {practice ? '발표 마치기' : '발표 종료'}
           </Button>
         </View>
       </View>
       <Text style={[s.muted, { textAlign: 'center' }]}>
         {Platform.OS === 'web'
-          ? '방향키로 페이지를 넘기고, 스페이스로 일시정지·계속할 수 있어요.'
+          ? practice
+            ? '방향키로 페이지를 넘기고, 스페이스로 일시정지·계속할 수 있어요.'
+            : '방향키로 페이지를 넘길 수 있어요. 실전은 시간을 재거나 기록을 남기지 않아요.'
           : '페이지를 넘기며 내 속도로 진행하세요.'}
       </Text>
     </View>
