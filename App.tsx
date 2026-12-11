@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -37,27 +37,77 @@ import ResultScreen from './src/screens/ResultScreen';
 import { isLive, RehearsalMode, Screen, SCRIPT_FONT } from './src/screens/types';
 import WorkspaceScreen from './src/screens/WorkspaceScreen';
 import { theme } from './src/theme';
+import Snackbar from './src/components/Snackbar';
+import { useAuth } from './src/hooks/useAuth';
+import { useThemeMode } from './src/hooks/useThemeMode';
+import { canChangeTheme, installTheme } from './src/platform/themeMode';
+import AuthScreen, { AuthMode } from './src/screens/AuthScreen';
+import OnboardingScreen from './src/screens/OnboardingScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+import ProfileSetupScreen from './src/screens/ProfileSetupScreen';
+
+installTheme();
 
 const c = theme.colors;
 const MAX_PDF_PAGES = 100;
 type Modal = 'create' | 'settings' | 'finish' | 'delete' | 'replacePdf' | 'complete';
 
 export default function App() {
+  const themeMode = useThemeMode();
+  const auth = useAuth();
+  const [authView, setAuthView] = useState<'intro' | 'replay' | AuthMode>('intro');
+  // After logging out, come back to the login form rather than sign up.
+  const signedIn = !!auth.user;
+  useEffect(() => {
+    if (!signedIn) setAuthView((view) => (view === 'signUp' ? 'logIn' : view));
+  }, [signedIn]);
+  let body: React.ReactNode;
+  if (!auth.ready) body = <View style={styles.center} />;
+  else if (!auth.user) {
+    const showIntro = authView === 'replay' || (authView === 'intro' && !auth.onboarded);
+    const leaveIntro = (mode: AuthMode) => {
+      void auth.finishOnboarding();
+      setAuthView(mode);
+    };
+    body = (
+      <SafeAreaView style={styles.root}>
+        {showIntro ? (
+          <OnboardingScreen onSignUp={() => leaveIntro('signUp')} onLogIn={() => leaveIntro('logIn')} />
+        ) : (
+          <AuthScreen
+            key={authView}
+            initialMode={authView === 'signUp' ? 'signUp' : 'logIn'}
+            onSignUp={auth.signUp}
+            onLogIn={auth.signIn}
+            onBack={() => setAuthView('replay')}
+          />
+        )}
+      </SafeAreaView>
+    );
+  } else if (auth.user.avatar == null)
+    body = (
+      <SafeAreaView style={styles.root}>
+        <ProfileSetupScreen user={auth.user} onDone={auth.completeProfile} />
+      </SafeAreaView>
+    );
+  else body = <Cuelog auth={auth as Signed} themeMode={themeMode} />;
   return (
     <SafeAreaProvider>
-      <Cuelog />
-      <StatusBar style="dark" />
+      {body}
+      <StatusBar style={themeMode.dark ? 'light' : 'dark'} />
     </SafeAreaProvider>
   );
 }
 
+type Signed = ReturnType<typeof useAuth> & { user: NonNullable<ReturnType<typeof useAuth>['user']> };
+
 const pdfPages = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ ...newPage(`${i + 1}쪽`), pdfPage: i + 1 }));
 
-function Cuelog() {
+function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeof useThemeMode> }) {
   const { width, height } = useWindowDimensions();
   const wide = width >= 760;
-  const { message, notify } = useToast();
+  const { toast, message, notify, dismiss } = useToast();
   const store = useDeckStore(notify);
   const { decks, setDecks, status, setStatus } = store;
 
@@ -65,7 +115,6 @@ function Cuelog() {
   const [active, setActive] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const [pagePanelOpen, setPagePanelOpen] = useState(false);
-  const [formatOpen, setFormatOpen] = useState(false);
   const [modal, setModal] = useState<Modal | null>(null);
   const [title, setTitle] = useState('');
   const [minutes, setMinutes] = useState('10');
@@ -80,15 +129,15 @@ function Cuelog() {
   const deck = decks.find((d) => d.id === active);
   const page = deck?.pages[pageIndex];
   const live = isLive(screen);
-  // On wide screens every screen fills the window; only inner areas (script, lists) scroll.
-  const fit = wide;
+  // On wide screens the work screens fill the window; only inner areas (script, lists) scroll.
+  // Pages like the profile and settings scroll as a whole instead.
+  const fit = wide && screen !== 'profile';
   const fontSize = deck?.scriptFontSize ?? SCRIPT_FONT.default;
   const snap = clock.current?.snapshot() || { times: {}, total: 0 };
   const running = !!clock.current?.running;
   const rerender = () => setTick((v) => v + 1);
   const closeOverlays = () => {
     setPagePanelOpen(false);
-    setFormatOpen(false);
   };
 
   useRehearsalGuards(live, rerender, () => {
@@ -148,12 +197,13 @@ function Cuelog() {
     setScreen(d.status === 'ready' ? 'ready' : 'editor');
   }
   /** Go home only after every pending change is saved; stay put if saving fails. */
-  async function goHome() {
+  async function goHome(): Promise<boolean> {
     if (live) {
       setModal('finish');
-      return;
+      return false;
     }
-    if (screen === 'home' || leaving) return;
+    if (screen === 'home') return true;
+    if (leaving) return false;
     setLeaving(true);
     closeOverlays();
     setStatus('저장 중…');
@@ -161,8 +211,25 @@ function Cuelog() {
       setStatus('');
       closeOverlays();
       setScreen('home');
+      setLeaving(false);
+      return true;
     }
     setLeaving(false);
+    return false;
+  }
+  /** Leave the current screen (saving first, like going home) and open the profile page. */
+  async function openProfile() {
+    if (live || leaving) return;
+    if (screen !== 'home' && screen !== 'profile' && !(await goHome())) return;
+    closeOverlays();
+    setScreen('profile');
+  }
+  async function signOut() {
+    if (live) return;
+    if (!(await store.flush())) return;
+    closeOverlays();
+    setScreen('home');
+    await auth.signOut();
   }
   function move(delta: number) {
     if (!deck) return;
@@ -202,7 +269,7 @@ function Cuelog() {
     update({ status: 'ready' });
     setScreen('ready');
     setModal(null);
-    notify('페이지별 발표 대본이 완성됐어요. 연습을 시작해보세요.');
+    notify('페이지별 발표 대본이 완성됐어요. 연습을 시작해보세요.', 'success');
   }
   function edit() {
     update({ status: 'draft' });
@@ -226,9 +293,9 @@ function Cuelog() {
       const pages = pdfPages(pdf.count || 1);
       update({ status: 'draft', pdf: pdf.uri, pdfName: pdf.name, pages, lastPageId: pages[0].id }, true);
       setPageIndex(0);
-      notify('자료를 불러왔어요. 페이지마다 대본을 적어보세요.');
+      notify('자료를 불러왔어요. 페이지마다 대본을 적어보세요.', 'success');
     } catch (error) {
-      notify(error instanceof Error ? error.message : 'PDF를 불러오지 못했어요.');
+      notify(error instanceof Error ? error.message : 'PDF를 불러오지 못했어요.', 'error');
     } finally {
       setImporting(false);
     }
@@ -239,7 +306,7 @@ function Cuelog() {
     if (count > MAX_PDF_PAGES) {
       const first = newPage('도입');
       update({ pdf: undefined, pdfName: undefined, pages: [first], lastPageId: first.id }, true);
-      notify('PDF는 100쪽 이하로 선택해주세요.');
+      notify('PDF는 100쪽 이하로 선택해주세요.', 'error');
       return;
     }
     const pages = pdfPages(count);
@@ -313,11 +380,17 @@ function Cuelog() {
     <SafeAreaView style={styles.root}>
       <AppHeader
         screen={screen}
+        user={auth.user}
+        dark={themeMode.dark}
         status={status}
+        savedAt={store.savedAt}
         leaving={leaving}
         onHome={() => void goHome()}
         onOpenViewSettings={() => setModal('settings')}
         onFinish={() => setModal('finish')}
+        onProfile={() => void openProfile()}
+        onToggleTheme={themeMode.toggle}
+        onSignOut={() => void signOut()}
       />
       {store.loadFailed && (
         <View style={styles.notice}>
@@ -345,6 +418,20 @@ function Cuelog() {
             onOpen={openDeck}
           />
         )}
+        {screen === 'profile' && (
+          <ProfileScreen
+            user={auth.user}
+            decks={decks}
+            themeMode={themeMode.mode}
+            themeFamily={themeMode.family}
+            onChangeFamily={themeMode.changeFamily}
+            canChangeTheme={canChangeTheme}
+            onChangeTheme={themeMode.change}
+            onUpdate={auth.updateProfile}
+            onSignOut={() => void signOut()}
+            onBack={() => setScreen('home')}
+          />
+        )}
         {(screen === 'editor' || screen === 'ready') && deck && page && (
           <WorkspaceScreen
             deck={deck}
@@ -355,11 +442,9 @@ function Cuelog() {
             width={width}
             fit={fit}
             fontSize={fontSize}
-            formatOpen={formatOpen}
             leaving={leaving}
             importing={importing}
-            onToggleFormat={() => setFormatOpen((open) => !open)}
-            onChangeFontSize={changeFontSize}
+            onChangeFontSize={(px) => changeFontSize(px - fontSize)}
             onTogglePages={() => setPagePanelOpen((open) => !open)}
             onOpenSettings={() => {
               setTitle(deck.title);
@@ -401,7 +486,7 @@ function Cuelog() {
             onCheck={() => {
               clock.current?.check();
               rerender();
-              notify(`${pageIndex + 1}쪽에 체크했어요. 연습 후 다시 확인해보세요.`);
+              notify(`${pageIndex + 1}쪽에 체크했어요. 연습 후 다시 확인해보세요.`, 'success');
             }}
             onToggleRunning={toggleRunning}
             onFinish={() => {
@@ -437,15 +522,7 @@ function Cuelog() {
           onAdd={addPage}
         />
       )}
-      {!!message && !modal && (
-        <View
-          accessibilityLiveRegion="polite"
-          // During rehearsal the bottom holds the controls and shortcut hint, so show it under the header instead.
-          style={[styles.toast, live ? styles.toastTop : styles.toastBottom]}
-        >
-          <Text style={{ color: '#fff', fontSize: 14, lineHeight: 20 }}>{message}</Text>
-        </View>
-      )}
+      {!modal && <Snackbar toast={toast} top={live} onDismiss={dismiss} />}
       <CreateDeckDialog
         {...dialog('create')}
         title={title}
@@ -509,18 +586,5 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   content: { width: '100%', maxWidth: 1200, alignSelf: 'center', paddingTop: 32, paddingBottom: 64, flexGrow: 1 },
   fitContent: { flex: 1, minHeight: 0, width: '100%', maxWidth: 1200, alignSelf: 'center', paddingVertical: 20 },
-  notice: { padding: 20, backgroundColor: '#FFF4E5', gap: 12 },
-  toast: {
-    position: 'absolute',
-    alignSelf: 'center',
-    maxWidth: '90%',
-    minHeight: 44,
-    justifyContent: 'center',
-    backgroundColor: '#191F28',
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  toastBottom: { bottom: 24 },
-  toastTop: { top: 76 },
+  notice: { padding: 20, backgroundColor: c.notice, gap: 12 },
 });
