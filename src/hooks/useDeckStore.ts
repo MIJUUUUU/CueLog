@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Deck } from '../core/model';
-import { readDecks, writeDecks } from '../platform/storage';
+import { backend } from '../backend';
 
 const AUTOSAVE_DELAY = 600;
 const SAVE_ERROR = '저장에 실패했어요. 저장 공간을 확인한 뒤 다시 시도해주세요.';
@@ -12,7 +12,8 @@ const LOAD_ERROR = '저장소를 열지 못했어요. 새로고침 후 다시 �
  * - Saves run one at a time, in order.
  * - `flush()` waits until the latest decks are saved (used before leaving the editor).
  */
-export function useDeckStore(notify: (text: string, kind?: 'error') => void) {
+/** `userId`: whose decks to load and save (the backend keeps them per user). */
+export function useDeckStore(userId: string, notify: (text: string, kind?: 'error') => void) {
   const [decks, setDecks] = useState<Deck[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -32,7 +33,7 @@ export function useDeckStore(notify: (text: string, kind?: 'error') => void) {
     if (pendingSave.current?.snapshot === snapshot) return pendingSave.current.task;
     const task = saveQueue.current
       .catch(() => {})
-      .then(() => writeDecks(snapshot))
+      .then(() => backend.decks.save(userId, snapshot))
       .then(() => {
         savedSnapshot.current = snapshot;
         if (latest.current === snapshot) {
@@ -57,7 +58,7 @@ export function useDeckStore(notify: (text: string, kind?: 'error') => void) {
   }
 
   function load() {
-    return readDecks().then((value) => {
+    return backend.decks.load(userId).then((value) => {
       const initial = value || [];
       savedSnapshot.current = initial;
       setDecks(initial);

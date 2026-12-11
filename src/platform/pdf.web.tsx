@@ -3,7 +3,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import * as picker from 'expo-document-picker';
 import { s } from '../components/ui';
 import { pdfIdOf } from '../core/pdfRefs';
-import { loadPdf, savePdf } from './storage.web';
+import { backend } from '../backend';
 type PdfJs = { getDocument: (...args: any[]) => any };
 let pdfjsPromise: Promise<PdfJs> | null = null;
 function load(): Promise<PdfJs> {
@@ -35,7 +35,9 @@ function openDocument(uri: string): Promise<any> {
   const promise = (async () => {
     const pdfjs = await load();
     // Stored PDFs are read from IndexedDB; older decks may still hold a data URL.
-    const source = pdfIdOf(uri) ? { data: new Uint8Array(await (await loadPdf(uri)).arrayBuffer()) } : uri;
+    const source = pdfIdOf(uri)
+      ? { data: new Uint8Array(await (await backend.files.loadPdf(uri)).arrayBuffer()) }
+      : uri;
     return pdfjs.getDocument(source).promise;
   })();
   openDoc = { uri, promise };
@@ -56,7 +58,7 @@ export async function pickPdf(): Promise<{ uri: string; name: string; count: num
   const count = doc.numPages;
   await doc.destroy();
   if (count > 100) throw new Error('PDF는 100쪽 이하로 선택해주세요.');
-  const uri = await savePdf(file);
+  const uri = await backend.files.savePdf(file);
   return { uri, name: asset.name, count };
 }
 export function PdfView({ uri, page, onCount }: { uri: string; page: number; onCount?: (count: number) => void }) {

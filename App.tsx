@@ -108,7 +108,8 @@ export default function App() {
         <ProfileSetupScreen user={auth.user} onDone={auth.completeProfile} />
       </SafeAreaView>
     );
-  else body = <Cuelog auth={auth as Signed} themeMode={themeMode} />;
+  // keyed by user: signing in as someone else starts fresh (their own decks, screens and undo history)
+  else body = <Cuelog key={auth.user.id} auth={auth as Signed} themeMode={themeMode} />;
   return (
     <SafeAreaProvider>
       {body}
@@ -123,7 +124,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   const { width, height } = useWindowDimensions();
   const wide = width >= 760;
   const { toast, message, notify, dismiss } = useToast();
-  const store = useDeckStore(notify);
+  const store = useDeckStore(auth.user.id, notify);
   const { decks, setDecks, status, setStatus } = store;
 
   const [screen, setScreen] = useState<Screen>('home');
