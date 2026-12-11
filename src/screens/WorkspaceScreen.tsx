@@ -120,7 +120,7 @@ export default function WorkspaceScreen(props: Props) {
                 실전
               </Button>
               <Button variant="primary" icon="play" onPress={() => props.onStart('practice')}>
-                연습 시작
+                연습
               </Button>
             </>
           )}
