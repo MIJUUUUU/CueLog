@@ -30,10 +30,10 @@ function Tool({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed, hovered }: any) => ({
-        minWidth: 40,
-        height: 40,
+        minWidth: 44,
+        height: 44,
         paddingHorizontal: 8,
-        borderRadius: 20,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: active ? '#EFF6FF' : pressed || hovered ? '#F2F4F6' : 'transparent',
