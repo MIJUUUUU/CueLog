@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Avatar, CharacterPicker } from '../components/Avatar';
+import LegalDialog from '../components/LegalDialog';
 import { Button, Field, Icon, s } from '../components/ui';
 import { nicknameError, User } from '../core/auth';
 import { theme } from '../theme';
@@ -21,11 +22,13 @@ export default function ProfileSetupScreen({ user, onDone }: Props) {
   const [name, setName] = useState(user.name);
   const [adult, setAdult] = useState(false);
   const [terms, setTerms] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
+  const [reading, setReading] = useState<'terms' | 'privacy' | null>(null);
   const [marketing, setMarketing] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const all = adult && terms && marketing;
-  const ready = adult && terms && !nicknameError(name);
+  const all = adult && terms && privacy && marketing;
+  const ready = adult && terms && privacy && !nicknameError(name);
 
   async function submit() {
     setBusy(true);
@@ -56,12 +59,24 @@ export default function ProfileSetupScreen({ user, onDone }: Props) {
             onChange={(v) => {
               setAdult(v);
               setTerms(v);
+              setPrivacy(v);
               setMarketing(v);
             }}
           />
           <View style={styles.separator} />
           <Check label="[필수] 만 14세 이상이에요" checked={adult} onChange={setAdult} />
-          <Check label="[필수] 이용약관과 개인정보 처리방침에 동의해요" checked={terms} onChange={setTerms} />
+          <Check
+            label="[필수] 이용약관에 동의해요"
+            checked={terms}
+            onChange={setTerms}
+            onView={() => setReading('terms')}
+          />
+          <Check
+            label="[필수] 개인정보 수집·이용에 동의해요"
+            checked={privacy}
+            onChange={setPrivacy}
+            onView={() => setReading('privacy')}
+          />
           <Check label="[선택] 새 기능 소식을 받을게요" checked={marketing} onChange={setMarketing} />
         </View>
         {!!error && <Text style={styles.error}>{error}</Text>}
@@ -71,6 +86,7 @@ export default function ProfileSetupScreen({ user, onDone }: Props) {
           </Button>
         </View>
       </View>
+      <LegalDialog doc={reading} onClose={() => setReading(null)} />
     </ScrollView>
   );
 }
@@ -80,25 +96,35 @@ function Check({
   checked,
   strong,
   onChange,
+  onView,
 }: {
   label: string;
   checked: boolean;
   strong?: boolean;
   onChange: (v: boolean) => void;
+  /** Shows a "보기" link that opens the document. */
+  onView?: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={label}
-      accessibilityState={{ checked }}
-      onPress={() => onChange(!checked)}
-      style={styles.check}
-    >
-      <View style={[styles.box, checked && styles.boxOn]}>
-        {checked && <Icon name="check" size={14} color={c.onPrimary} />}
-      </View>
-      <Text style={[styles.checkText, strong && { fontWeight: '700', color: c.text }]}>{label}</Text>
-    </Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={label}
+        accessibilityState={{ checked }}
+        onPress={() => onChange(!checked)}
+        style={[styles.check, { flex: 1 }]}
+      >
+        <View style={[styles.box, checked && styles.boxOn]}>
+          {checked && <Icon name="check" size={14} color={c.onPrimary} />}
+        </View>
+        <Text style={[styles.checkText, strong && { fontWeight: '700', color: c.text }]}>{label}</Text>
+      </Pressable>
+      {onView && (
+        <Pressable accessibilityRole="link" accessibilityLabel={`${label} 보기`} onPress={onView} style={styles.view}>
+          <Text style={styles.viewText}>보기</Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -119,5 +145,7 @@ const styles = StyleSheet.create({
   },
   boxOn: { backgroundColor: c.primary, borderColor: c.primary },
   checkText: { fontSize: 14, color: c.muted, flexShrink: 1 },
+  view: { paddingHorizontal: 8, paddingVertical: 6 },
+  viewText: { fontSize: 13, color: c.muted, textDecorationLine: 'underline' },
   error: { alignSelf: 'stretch', color: c.danger, fontSize: 14 },
 });

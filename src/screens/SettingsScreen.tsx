@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { Button, s } from '../components/ui';
+import LegalDialog from '../components/LegalDialog';
+import { Button, Icon, s } from '../components/ui';
 import { ThemeFamily, ThemeMode } from '../platform/themeMode';
 import { families, theme } from '../theme';
 import { AlertPrefs } from '../hooks/useAlertPrefs';
@@ -34,6 +35,7 @@ type Props = {
 export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, onUnsaved }: Props) {
   const [draft, setDraft] = useState(settings);
   const changed = (Object.keys(draft) as (keyof AppSettings)[]).some((k) => draft[k] !== settings[k]);
+  const [reading, setReading] = useState<'terms' | 'privacy' | null>(null);
   const set = (patch: Partial<AppSettings>) => setDraft((d) => ({ ...d, ...patch }));
   useEffect(() => {
     onUnsaved(changed ? async () => (onSave(draft), true) : null);
@@ -153,6 +155,17 @@ export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, o
         </View>
       </Section>
 
+      <Section title="정보">
+        <Pressable accessibilityRole="link" onPress={() => setReading('terms')} style={styles.infoRow}>
+          <Text style={s.body}>이용약관</Text>
+          <Icon name="chevron-right" />
+        </Pressable>
+        <Pressable accessibilityRole="link" onPress={() => setReading('privacy')} style={styles.infoRow}>
+          <Text style={s.body}>개인정보 처리방침</Text>
+          <Icon name="chevron-right" />
+        </Pressable>
+      </Section>
+
       <Section title="계정">
         <View style={s.row}>
           <Text style={s.body}>이 기기에서 로그아웃</Text>
@@ -168,6 +181,7 @@ export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, o
           저장
         </Button>
       </View>
+      <LegalDialog doc={reading} onClose={() => setReading(null)} />
     </View>
   );
 }
@@ -213,6 +227,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 
 const styles = StyleSheet.create({
   root: { gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  infoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   segment: {
     flexDirection: 'row',

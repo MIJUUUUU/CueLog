@@ -147,6 +147,7 @@ export function Dialog({
   description,
   icon,
   tone = 'default',
+  wide = false,
   children,
   footer,
   footerStart,
@@ -159,6 +160,8 @@ export function Dialog({
   /** Small icon in a soft circle next to the title. `danger` tints it red. */
   icon?: IconName;
   tone?: 'default' | 'danger';
+  /** Wider card for long text (terms). */
+  wide?: boolean;
   children?: React.ReactNode;
   footer?: React.ReactNode;
   footerStart?: React.ReactNode;
@@ -190,6 +193,7 @@ export function Dialog({
           accessibilityViewIsModal
           style={[
             s.dialog,
+            wide && { maxWidth: 640 },
             {
               opacity: appear,
               transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],

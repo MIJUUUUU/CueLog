@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import LegalDialog, { LegalLinks } from '../components/LegalDialog';
 import { Button, Field, s } from '../components/ui';
 import { theme } from '../theme';
 
@@ -44,6 +45,7 @@ type Props = {
 export default function AuthScreen({ initialMode, onSignUp, onLogIn, onBack }: Props) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState('');
+  const [reading, setReading] = useState<'terms' | 'privacy' | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -160,10 +162,12 @@ export default function AuthScreen({ initialMode, onSignUp, onLogIn, onBack }: P
             {signUp ? '가입하고 시작하기' : '로그인'}
           </Button>
         </View>
+        <LegalLinks onOpen={setReading} />
         <Text style={styles.note}>
           지금은 계정이 이 기기에만 저장돼요. 서버가 연결되면 다른 기기에서도 쓸 수 있어요.
         </Text>
       </View>
+      <LegalDialog doc={reading} onClose={() => setReading(null)} />
     </KeyboardAvoidingView>
   );
 }
