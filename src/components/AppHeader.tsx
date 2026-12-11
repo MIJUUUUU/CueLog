@@ -43,7 +43,7 @@ export default function AppHeader(props: Props) {
       </Pressable>
       {live ? (
         <View style={styles.actions}>
-          <Text style={[s.label, { color: c.primary }]}>{screen === 'practice' ? '발표 연습' : '실전 연습'}</Text>
+          <Text style={[s.label, { color: c.primary }]}>{screen === 'practice' ? '연습' : '실전'}</Text>
           <IconButton name="sliders" label="보기 설정" size={18} onPress={props.onOpenViewSettings} />
           <Button compact onPress={props.onFinish}>
             종료

@@ -32,8 +32,7 @@ export default function ResultScreen({ deck, result, wide, fit, onBack, onRetry,
           <Text style={[s.label, { color: c.primary }]}>REHEARSAL COMPLETE</Text>
           <Text style={s.h1}>한 번 더, 자신감이 쌓였어요.</Text>
           <Text style={s.muted}>
-            {deck.title} · {result.mode === 'present' ? '실전 연습' : '발표 연습'} ·{' '}
-            {result.complete ? '전체 연습' : '부분 연습'}
+            {deck.title} · {result.mode === 'present' ? '실전' : '연습'} · {result.complete ? '전체 연습' : '부분 연습'}
             {!isCurrent ? ' · 이전 자료 버전' : ''}
           </Text>
         </View>

@@ -23,7 +23,10 @@ type Props = {
   fontSize: number;
   scriptOnly: boolean;
   showMemos: boolean;
+  /** 실전: the timer switch from 보기 설정. */
   showTimer: boolean;
+  /** 연습: what to show, from 설정 → 연습 화면. */
+  practiceView: { showTimer: boolean; showPageTime: boolean; showCheck: boolean };
   total: number;
   pageTime: number;
   running: boolean;
@@ -48,7 +51,7 @@ export default function RehearsalScreen(props: Props) {
             {pageIndex + 1} / {deck.pages.length}쪽 · {page.title}
           </Text>
         </View>
-        {(practice || props.showTimer) && (
+        {(practice ? props.practiceView.showTimer : props.showTimer) && (
           <View style={{ alignItems: 'flex-end', gap: 4 }}>
             <Text style={[shared.clock, overTarget && { color: c.warning }]}>
               {formatTime(total)}
@@ -100,14 +103,14 @@ export default function RehearsalScreen(props: Props) {
             다음 페이지
           </Button>
         </View>
-        {practice && (
+        {practice && props.practiceView.showPageTime && (
           <Text style={s.muted}>
             이 페이지 {formatTime(props.pageTime)}
             {page.target ? ` / ${formatTime(page.target * 1000)}` : ''}
           </Text>
         )}
         <View style={s.actions}>
-          {practice && (
+          {practice && props.practiceView.showCheck && (
             <Button icon="flag" onPress={props.onCheck}>
               체크 {props.checkCount || ''}
             </Button>

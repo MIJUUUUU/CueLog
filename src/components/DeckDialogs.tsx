@@ -229,6 +229,8 @@ export function ViewSettingsDialog({
           value={scriptOnly}
           onValueChange={onChangeScriptOnly}
           trackColor={{ true: c.primary }}
+          thumbColor="#FFFFFF"
+          {...({ activeThumbColor: '#FFFFFF' } as any)}
         />
       </View>
       <View style={s.row}>
@@ -238,6 +240,8 @@ export function ViewSettingsDialog({
           value={showMemos}
           onValueChange={onChangeShowMemos}
           trackColor={{ true: c.primary }}
+          thumbColor="#FFFFFF"
+          {...({ activeThumbColor: '#FFFFFF' } as any)}
         />
       </View>
       {showTimerOption && (
@@ -248,6 +252,8 @@ export function ViewSettingsDialog({
             value={showTimer}
             onValueChange={onChangeShowTimer}
             trackColor={{ true: c.primary }}
+            thumbColor="#FFFFFF"
+            {...({ activeThumbColor: '#FFFFFF' } as any)}
           />
         </View>
       )}

@@ -99,7 +99,28 @@ export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, o
         </View>
       </Section>
 
-      <Section title="알림" note="연습 중 알림은 화면 위쪽에 잠깐 보였다가 사라져요.">
+      <Section title="연습 화면" note="실전에는 적용되지 않아요.">
+        <Toggle
+          label="전체 타이머"
+          detail="연습하는 동안 전체 시간과 목표 시간을 보여줘요."
+          value={draft.showTimer}
+          onChange={(showTimer) => set({ showTimer })}
+        />
+        <Toggle
+          label="페이지별 시간"
+          detail="지금 페이지에 머문 시간을 아래에 보여줘요."
+          value={draft.showPageTime}
+          onChange={(showPageTime) => set({ showPageTime })}
+        />
+        <Toggle
+          label="체크 버튼"
+          detail="다시 볼 부분을 표시하는 버튼을 보여줘요."
+          value={draft.showCheck}
+          onChange={(showCheck) => set({ showCheck })}
+        />
+      </Section>
+
+      <Section title="알림" note="연습에서만 화면 위쪽에 잠깐 보였다가 사라져요. 실전에서는 알리지 않아요.">
         <Toggle
           label="목표 1분 전 알림"
           detail="연습하다 목표 시간까지 1분 남으면 알려줘요."
@@ -126,6 +147,8 @@ export default function SettingsScreen({ settings, webOnly, onSave, onSignOut, o
             value={draft.tour}
             onValueChange={(tour) => set({ tour })}
             trackColor={{ true: c.primary }}
+            thumbColor="#FFFFFF"
+            {...({ activeThumbColor: '#FFFFFF' } as any)}
           />
         </View>
       </Section>
@@ -166,7 +189,14 @@ function Toggle({
         <Text style={s.body}>{label}</Text>
         <Text style={s.muted}>{detail}</Text>
       </View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: c.primary }} />
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: c.primary }}
+        thumbColor="#FFFFFF"
+        {...({ activeThumbColor: '#FFFFFF' } as any)}
+      />
     </View>
   );
 }

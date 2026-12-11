@@ -177,7 +177,8 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   const warned = useRef({ oneMinute: false, overTime: false });
   const seconds = Math.floor(snap.total / 1000);
   useEffect(() => {
-    if (!live || !deck) return;
+    // Alerts are for 연습 only; 실전 stays quiet.
+    if (screen !== 'practice' || !deck) return;
     const target = deck.target * 1000;
     if (alerts.prefs.oneMinute && !warned.current.oneMinute && target > 60000) {
       if (snap.total >= target - 60000 && snap.total < target) {
@@ -292,7 +293,13 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     themeMode.changeFamily(next.family);
     themeMode.change(next.mode);
     setTourOn(next.tour);
-    alerts.save({ oneMinute: next.oneMinute, overTime: next.overTime });
+    alerts.save({
+      showTimer: next.showTimer,
+      showPageTime: next.showPageTime,
+      showCheck: next.showCheck,
+      oneMinute: next.oneMinute,
+      overTime: next.overTime,
+    });
     notify('설정을 저장했어요.', 'success');
   }
   async function signOut() {
@@ -624,6 +631,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
             scriptOnly={scriptOnly}
             showMemos={showMemos}
             showTimer={showTimer}
+            practiceView={alerts.prefs}
             total={snap.total}
             pageTime={snap.times[page.id] || 0}
             running={running}

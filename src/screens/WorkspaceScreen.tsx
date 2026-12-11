@@ -117,7 +117,7 @@ export default function WorkspaceScreen(props: Props) {
                 수정
               </Button>
               <Button icon="monitor" onPress={() => props.onStart('present')}>
-                실전 연습
+                실전
               </Button>
               <Button variant="primary" icon="play" onPress={() => props.onStart('practice')}>
                 연습 시작
@@ -253,7 +253,7 @@ function SessionList({
             <Icon name="clock" />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.body}>
-                {session.mode === 'present' ? '실전 연습' : '발표 연습'} · {formatTime(session.total)}
+                {session.mode === 'present' ? '실전' : '연습'} · {formatTime(session.total)}
               </Text>
               <Text style={s.muted}>
                 {new Date(session.date).toLocaleString('ko-KR')} · {session.complete ? '전체' : '부분'}
