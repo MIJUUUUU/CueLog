@@ -20,6 +20,7 @@ import {
   DeleteDeckDialog,
   FinishDialog,
   ReplacePdfDialog,
+  SignOutDialog,
   ViewSettingsDialog,
 } from './src/components/DeckDialogs';
 import PageDrawer from './src/components/PageDrawer';
@@ -40,7 +41,7 @@ import { theme } from './src/theme';
 import Snackbar from './src/components/Snackbar';
 import { useAuth } from './src/hooks/useAuth';
 import { useThemeMode } from './src/hooks/useThemeMode';
-import { canChangeTheme, installTheme } from './src/platform/themeMode';
+import { canChangeTheme, installTheme, ThemeFamily, ThemeMode } from './src/platform/themeMode';
 import AuthScreen, { AuthMode } from './src/screens/AuthScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
@@ -50,7 +51,7 @@ installTheme();
 
 const c = theme.colors;
 const MAX_PDF_PAGES = 100;
-type Modal = 'create' | 'settings' | 'finish' | 'delete' | 'replacePdf' | 'complete';
+type Modal = 'create' | 'settings' | 'finish' | 'delete' | 'replacePdf' | 'complete' | 'signOut';
 
 export default function App() {
   const themeMode = useThemeMode();
@@ -224,7 +225,16 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     closeOverlays();
     setScreen('profile');
   }
+  async function saveProfile(changes: { name: string; avatar: number; family: ThemeFamily; mode: ThemeMode }) {
+    const error = await auth.updateProfile({ name: changes.name, avatar: changes.avatar });
+    if (error) return error;
+    themeMode.changeFamily(changes.family);
+    themeMode.change(changes.mode);
+    notify('프로필을 저장했어요.', 'success');
+    return '';
+  }
   async function signOut() {
+    setModal(null);
     if (live) return;
     if (!(await store.flush())) return;
     closeOverlays();
@@ -390,7 +400,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
         onFinish={() => setModal('finish')}
         onProfile={() => void openProfile()}
         onToggleTheme={themeMode.toggle}
-        onSignOut={() => void signOut()}
+        onSignOut={() => !live && setModal('signOut')}
       />
       {store.loadFailed && (
         <View style={styles.notice}>
@@ -424,11 +434,9 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
             decks={decks}
             themeMode={themeMode.mode}
             themeFamily={themeMode.family}
-            onChangeFamily={themeMode.changeFamily}
             canChangeTheme={canChangeTheme}
-            onChangeTheme={themeMode.change}
-            onUpdate={auth.updateProfile}
-            onSignOut={() => void signOut()}
+            onSave={saveProfile}
+            onSignOut={() => setModal('signOut')}
             onBack={() => setScreen('home')}
           />
         )}
@@ -567,6 +575,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
         }}
       />
       <DeleteDeckDialog {...dialog('delete')} onConfirm={deleteDeck} />
+      <SignOutDialog {...dialog('signOut')} onConfirm={() => void signOut()} />
     </SafeAreaView>
   );
 }

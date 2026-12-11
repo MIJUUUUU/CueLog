@@ -185,3 +185,15 @@ export function DeleteDeckDialog({ onConfirm, ...base }: Base & { onConfirm: () 
     </Dialog>
   );
 }
+
+export function SignOutDialog({ onConfirm, ...base }: Base & { onConfirm: () => void }) {
+  return (
+    <Dialog {...base} title="로그아웃하시겠습니까?">
+      <Text style={s.body}>작성 중인 내용은 저장한 뒤 로그아웃해요. 다시 로그인하면 이어서 볼 수 있어요.</Text>
+      <Button variant="danger" icon="log-out" onPress={onConfirm}>
+        로그아웃
+      </Button>
+      <Button onPress={base.onClose}>취소</Button>
+    </Dialog>
+  );
+}
