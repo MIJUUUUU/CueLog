@@ -1,7 +1,8 @@
-import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import FitScroll from '../components/FitScroll';
-import { Button, Icon, s } from '../components/ui';
+import { Button, Icon, IconName, s } from '../components/ui';
 import { Deck } from '../core/model';
 import { theme } from '../theme';
 import { shared } from './styles';
@@ -22,6 +23,18 @@ type Props = {
 
 export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExample, onOpen }: Props) {
   const sorted = [...decks].sort((a, b) => b.updated.localeCompare(a.updated));
+  const [view, setView] = useState<HomeView>('list');
+  useEffect(() => {
+    AsyncStorage.getItem(VIEW_KEY)
+      .then((v) => (v === 'album' || v === 'list') && setView(v))
+      .catch(() => {});
+  }, []);
+  function changeView(next: HomeView) {
+    setView(next);
+    AsyncStorage.setItem(VIEW_KEY, next).catch(() => {});
+  }
+  const { width } = useWindowDimensions();
+  const columns = width >= 1100 ? 4 : width >= 760 ? 3 : 2;
   return (
     <View style={fit ? { flex: 1, minHeight: 0, gap: 28 } : { gap: 28 }}>
       <View style={[styles.hero, { flexDirection: wide ? 'row' : 'column', paddingVertical: wide ? 38 : 18 }]}>
@@ -50,7 +63,23 @@ export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExa
           <Text style={s.h2}>내 발표</Text>
           <Text style={[s.label, { color: c.primary }]}>{decks.length}</Text>
         </View>
-        <Text style={s.muted}>최근 수정순</Text>
+        <View style={[s.actions, { gap: 12 }]}>
+          <Text style={s.muted}>최근 수정순</Text>
+          <View style={styles.toggle} accessibilityRole="radiogroup">
+            {VIEWS.map((v) => (
+              <Pressable
+                key={v.id}
+                accessibilityRole="radio"
+                accessibilityLabel={v.label}
+                accessibilityState={{ checked: view === v.id }}
+                onPress={() => changeView(v.id)}
+                style={[styles.toggleItem, view === v.id && styles.toggleActive]}
+              >
+                <Icon name={v.icon} size={16} color={view === v.id ? c.text : c.muted} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
       </View>
       {decks.length === 0 ? (
         <View style={styles.empty}>
@@ -60,33 +89,90 @@ export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExa
           </Text>
         </View>
       ) : (
-        <FitScroll fit={fit} fill={false} style={{ gap: 12 }}>
-          {sorted.map((d) => (
-            <Pressable
-              key={d.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${d.title} 열기`}
-              onPress={() => onOpen(d)}
-              style={({ hovered }: any) => [shared.listRow, hovered && { backgroundColor: c.subtle }]}
-            >
-              <View style={{ flex: 1, gap: 8 }}>
-                <Text style={[s.body, { fontWeight: '600' }]}>{d.title}</Text>
-                <Text style={s.muted}>
-                  {d.pages.length}쪽 · 목표 {Math.round(d.target / 60)}분 ·{' '}
-                  {d.sessions.length ? `${d.sessions.length}회 연습` : '아직 연습 전'}
-                </Text>
-              </View>
-              {wide && <Text style={s.muted}>{new Date(d.updated).toLocaleDateString('ko-KR')}</Text>}
-              <Icon name="chevron-right" />
-            </Pressable>
-          ))}
+        <FitScroll fit={fit} fill={false} style={view === 'album' ? styles.album : { gap: 12 }}>
+          {view === 'album'
+            ? sorted.map((d) => (
+                <AlbumCard key={d.id} deck={d} width={`${(100 - (columns - 1) * 1.6) / columns}%`} onOpen={onOpen} />
+              ))
+            : sorted.map((d) => (
+                <Pressable
+                  key={d.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${d.title} 열기`}
+                  onPress={() => onOpen(d)}
+                  style={({ hovered }: any) => [shared.listRow, hovered && { backgroundColor: c.subtle }]}
+                >
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <Text style={[s.body, { fontWeight: '600' }]}>{d.title}</Text>
+                    <Text style={s.muted}>
+                      {d.pages.length}쪽 · 목표 {Math.round(d.target / 60)}분 ·{' '}
+                      {d.sessions.length ? `${d.sessions.length}회 연습` : '아직 연습 전'}
+                    </Text>
+                  </View>
+                  {wide && <Text style={s.muted}>{new Date(d.updated).toLocaleDateString('ko-KR')}</Text>}
+                  <Icon name="chevron-right" />
+                </Pressable>
+              ))}
         </FitScroll>
       )}
     </View>
   );
 }
 
+type HomeView = 'list' | 'album';
+const VIEW_KEY = 'cuelog:homeView';
+const VIEWS: { id: HomeView; label: string; icon: IconName }[] = [
+  { id: 'list', label: '리스트로 보기', icon: 'list' },
+  { id: 'album', label: '앨범으로 보기', icon: 'grid' },
+];
+
+/** Album view: a cover card per deck (title, status, pages) instead of a row. */
+function AlbumCard({ deck, width, onOpen }: { deck: Deck; width: string; onOpen: (deck: Deck) => void }) {
+  const ready = deck.status === 'ready';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${deck.title} 열기`}
+      onPress={() => onOpen(deck)}
+      style={({ hovered }: any) => [styles.card, { width: width as any }, hovered && styles.cardHover]}
+    >
+      <View style={styles.cover}>
+        <View style={styles.coverTop}>
+          <View style={[styles.badge, ready && styles.badgeReady]}>
+            <Text style={[styles.badgeText, ready && { color: c.primary }]}>{ready ? '완성' : '작성 중'}</Text>
+          </View>
+          {!!deck.pdf && <Icon name="file-text" size={16} color={c.muted} />}
+        </View>
+        <Text numberOfLines={3} style={styles.coverTitle}>
+          {deck.pages[0]?.title && deck.pages[0].title !== deck.title ? deck.pages[0].title : deck.title}
+        </Text>
+      </View>
+      <View style={{ gap: 4, padding: 14 }}>
+        <Text numberOfLines={1} style={[s.body, { fontWeight: '600' }]}>
+          {deck.title}
+        </Text>
+        <Text numberOfLines={1} style={[s.muted, { fontSize: 13 }]}>
+          {deck.pages.length}쪽 · {deck.sessions.length ? `${deck.sessions.length}회 연습` : '연습 전'} ·{' '}
+          {new Date(deck.updated).toLocaleDateString('ko-KR')}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  toggle: { flexDirection: 'row', padding: 3, borderRadius: 10, backgroundColor: c.secondary },
+  toggleItem: { width: 34, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  toggleActive: { backgroundColor: c.surface },
+  album: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  card: { borderWidth: 1, borderColor: c.border, borderRadius: 16, backgroundColor: c.surface, overflow: 'hidden' },
+  cardHover: { borderColor: c.softBorder },
+  cover: { height: 132, padding: 14, gap: 10, backgroundColor: c.soft, justifyContent: 'space-between' },
+  coverTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  coverTitle: { fontSize: 17, lineHeight: 24, fontWeight: '700', color: c.text, letterSpacing: -0.4 },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: c.surface },
+  badgeReady: { backgroundColor: c.surface },
+  badgeText: { fontSize: 12, fontWeight: '700', color: c.muted },
   hero: { backgroundColor: c.surface, alignItems: 'center', gap: 24 },
   empty: {
     alignItems: 'center',

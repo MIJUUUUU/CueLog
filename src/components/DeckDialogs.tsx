@@ -8,6 +8,52 @@ const c = theme.colors;
 
 type Base = { visible: boolean; toast: string; onClose: () => void };
 
+/** Input limits: typing simply stops at the limit (no error message). */
+export const DECK_LIMITS = { title: 40, minutes: 180 };
+
+function TitleField({
+  value,
+  onChange,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  autoFocus?: boolean;
+}) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Field
+        label="발표 제목"
+        autoFocus={autoFocus}
+        value={value}
+        maxLength={DECK_LIMITS.title}
+        onChangeText={(v) => onChange(v.slice(0, DECK_LIMITS.title))}
+        placeholder="예: 팀 프로젝트 최종 발표"
+      />
+      <Text style={[s.muted, { fontSize: 12, alignSelf: 'flex-end' }]}>
+        {value.length} / {DECK_LIMITS.title}
+      </Text>
+    </View>
+  );
+}
+
+/** Whole minutes only, 1–180: non-digits are ignored and larger numbers stop at 180. */
+function MinutesField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Field
+      label={`전체 목표 시간 (분, 최대 ${DECK_LIMITS.minutes})`}
+      keyboardType="number-pad"
+      inputMode="numeric"
+      maxLength={3}
+      value={value}
+      onChangeText={(v) => {
+        const digits = v.replace(/[^0-9]/g, '').replace(/^0+/, '');
+        onChange(digits && Number(digits) > DECK_LIMITS.minutes ? String(DECK_LIMITS.minutes) : digits);
+      }}
+    />
+  );
+}
+
 export function CreateDeckDialog({
   title,
   minutes,
@@ -25,14 +71,8 @@ export function CreateDeckDialog({
   return (
     <Dialog {...base} title="새 발표 만들기">
       <Text style={s.muted}>제목과 목표 시간을 정해주세요.</Text>
-      <Field
-        label="발표 제목"
-        autoFocus
-        value={title}
-        onChangeText={onChangeTitle}
-        placeholder="예: 팀 프로젝트 최종 발표"
-      />
-      <Field label="전체 목표 시간 (분)" keyboardType="numeric" value={minutes} onChangeText={onChangeMinutes} />
+      <TitleField autoFocus value={title} onChange={onChangeTitle} />
+      <MinutesField value={minutes} onChange={onChangeMinutes} />
       <Button variant="primary" onPress={onSubmit}>
         만들기
       </Button>
@@ -58,8 +98,8 @@ export function DeckSettingsDialog({
 }) {
   return (
     <Dialog {...base} title="발표 설정">
-      <Field label="발표 제목" value={title} onChangeText={onChangeTitle} />
-      <Field label="전체 목표 시간 (분)" keyboardType="numeric" value={minutes} onChangeText={onChangeMinutes} />
+      <TitleField value={title} onChange={onChangeTitle} />
+      <MinutesField value={minutes} onChange={onChangeMinutes} />
       <Button variant="primary" onPress={onSave}>
         저장
       </Button>
@@ -74,18 +114,22 @@ export function ViewSettingsDialog({
   showTimerOption,
   scriptOnly,
   showTimer,
+  showMemos,
   fontSize,
   onChangeScriptOnly,
   onChangeShowTimer,
+  onChangeShowMemos,
   onChangeFontSize,
   ...base
 }: Base & {
   showTimerOption: boolean;
   scriptOnly: boolean;
   showTimer: boolean;
+  showMemos: boolean;
   fontSize: number;
   onChangeScriptOnly: (v: boolean) => void;
   onChangeShowTimer: (v: boolean) => void;
+  onChangeShowMemos: (v: boolean) => void;
   onChangeFontSize: (delta: number) => void;
 }) {
   return (
@@ -96,6 +140,15 @@ export function ViewSettingsDialog({
           accessibilityLabel="대본만 보기"
           value={scriptOnly}
           onValueChange={onChangeScriptOnly}
+          trackColor={{ true: c.primary }}
+        />
+      </View>
+      <View style={s.row}>
+        <Text style={s.body}>메모 보기</Text>
+        <Switch
+          accessibilityLabel="메모 보기"
+          value={showMemos}
+          onValueChange={onChangeShowMemos}
           trackColor={{ true: c.primary }}
         />
       </View>
@@ -192,6 +245,38 @@ export function SignOutDialog({ onConfirm, ...base }: Base & { onConfirm: () => 
       <Text style={s.body}>작성 중인 내용은 저장한 뒤 로그아웃해요. 다시 로그인하면 이어서 볼 수 있어요.</Text>
       <Button variant="danger" icon="log-out" onPress={onConfirm}>
         로그아웃
+      </Button>
+      <Button onPress={base.onClose}>취소</Button>
+    </Dialog>
+  );
+}
+
+export function DeletePageDialog({
+  pageNumber,
+  fromPdf,
+  onConfirm,
+  ...base
+}: Base & { pageNumber: number; fromPdf: boolean; onConfirm: () => void }) {
+  return (
+    <Dialog {...base} title={`${pageNumber}쪽을 삭제할까요?`}>
+      <Text style={s.body}>
+        작성한 대본도 함께 지워져요.
+        {fromPdf ? ' PDF 파일은 그대로이고, 이 장만 발표에서 빠져요.' : ''} 지운 직후에는 되돌릴 수 있어요.
+      </Text>
+      <Button variant="danger" icon="trash-2" onPress={onConfirm}>
+        삭제하기
+      </Button>
+      <Button onPress={base.onClose}>취소</Button>
+    </Dialog>
+  );
+}
+
+export function DeleteSessionDialog({ onConfirm, ...base }: Base & { onConfirm: () => void }) {
+  return (
+    <Dialog {...base} title="이 연습 기록을 삭제할까요?">
+      <Text style={s.body}>전체 시간과 페이지별 시간이 지워져요. 지운 직후에는 되돌릴 수 있어요.</Text>
+      <Button variant="danger" icon="trash-2" onPress={onConfirm}>
+        삭제하기
       </Button>
       <Button onPress={base.onClose}>취소</Button>
     </Dialog>

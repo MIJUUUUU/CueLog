@@ -21,6 +21,8 @@ import {
   FinishDialog,
   ReplacePdfDialog,
   SignOutDialog,
+  DeletePageDialog,
+  DeleteSessionDialog,
   ViewSettingsDialog,
 } from './src/components/DeckDialogs';
 import PageDrawer from './src/components/PageDrawer';
@@ -51,7 +53,8 @@ installTheme();
 
 const c = theme.colors;
 const MAX_PDF_PAGES = 100;
-type Modal = 'create' | 'settings' | 'finish' | 'delete' | 'replacePdf' | 'complete' | 'signOut';
+type Modal =
+  'create' | 'settings' | 'finish' | 'delete' | 'replacePdf' | 'complete' | 'signOut' | 'deletePage' | 'deleteSession';
 
 export default function App() {
   const themeMode = useThemeMode();
@@ -117,12 +120,14 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   const [pageIndex, setPageIndex] = useState(0);
   const [pagePanelOpen, setPagePanelOpen] = useState(false);
   const [modal, setModal] = useState<Modal | null>(null);
+  const [pendingDelete, setPendingDelete] = useState(0);
   const [title, setTitle] = useState('');
   const [minutes, setMinutes] = useState('10');
   const [importing, setImporting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [scriptOnly, setScriptOnly] = useState(false);
   const [showTimer, setShowTimer] = useState(true);
+  const [showMemos, setShowMemos] = useState(true);
   const [result, setResult] = useState<Session | null>(null);
   const [, setTick] = useState(0);
   const clock = useRef<RehearsalClock | null>(null);
@@ -211,6 +216,8 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     if (await store.flush()) {
       setStatus('');
       closeOverlays();
+      // Leaving a deck: say it was saved, so a mistaken click is easy to notice and nothing feels lost.
+      if (deck && (screen === 'editor' || screen === 'ready')) notify(`자동 저장됨 · ${deck.title}`, 'success');
       setScreen('home');
       setLeaving(false);
       return true;
@@ -284,6 +291,58 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   function edit() {
     update({ status: 'draft' });
     setScreen('editor');
+  }
+  /** Ask first only when the page has script; empty pages go right away. Either way it can be undone. */
+  function requestDeletePage(index: number) {
+    if (!deck || deck.pages.length <= 1) return;
+    if (deck.pages[index].script.trim()) {
+      setPendingDelete(index);
+      setModal('deletePage');
+    } else deletePage(index);
+  }
+  function deletePage(index: number) {
+    if (!deck || deck.pages.length <= 1) return;
+    const deckId = deck.id;
+    const removed = deck.pages[index];
+    const pages = deck.pages.filter((_, i) => i !== index);
+    const nextIndex = Math.min(index, pages.length - 1);
+    update({ pages, lastPageId: pages[nextIndex].id }, true);
+    setPageIndex(nextIndex);
+    setModal(null);
+    notify(`${index + 1}쪽을 삭제했어요.`, 'info', {
+      label: '되돌리기',
+      onPress: () => {
+        setDecks((items) =>
+          items.map((d) =>
+            d.id === deckId && !d.pages.some((p) => p.id === removed.id)
+              ? { ...d, pages: [...d.pages.slice(0, index), removed, ...d.pages.slice(index)], lastPageId: removed.id }
+              : d,
+          ),
+        );
+        setPageIndex(index);
+      },
+    });
+  }
+  /** Remove a rehearsal record; the message offers to put it back. */
+  function deleteSession(session: Session) {
+    if (!deck) return;
+    const deckId = deck.id;
+    const index = deck.sessions.findIndex((x) => x.id === session.id);
+    if (index < 0) return;
+    update({ sessions: deck.sessions.filter((x) => x.id !== session.id) });
+    setModal(null);
+    if (screen === 'result') setScreen(deck.status === 'ready' ? 'ready' : 'editor');
+    notify('연습 기록을 삭제했어요.', 'info', {
+      label: '되돌리기',
+      onPress: () =>
+        setDecks((items) =>
+          items.map((d) =>
+            d.id === deckId && !d.sessions.some((x) => x.id === session.id)
+              ? { ...d, sessions: [...d.sessions.slice(0, index), session, ...d.sessions.slice(index)] }
+              : d,
+          ),
+        ),
+    });
   }
   function addPage() {
     if (!deck) return;
@@ -468,6 +527,8 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
               updatePage({ script, annotations: remapAnnotations(page.script, script, page.annotations || []) }, true)
             }
             onChangeAnnotations={(annotations) => updatePage({ annotations })}
+            onRestore={({ script, annotations }) => updatePage({ script, annotations }, true)}
+            onDeleteSession={deleteSession}
             onOpenSession={(session) => {
               setResult(session);
               setScreen('result');
@@ -485,6 +546,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
             fit={fit}
             fontSize={fontSize}
             scriptOnly={scriptOnly}
+            showMemos={showMemos}
             showTimer={showTimer}
             total={snap.total}
             pageTime={snap.times[page.id] || 0}
@@ -512,6 +574,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
             fit={fit}
             onBack={() => setScreen(deck.status === 'ready' ? 'ready' : 'editor')}
             onRetry={() => start(result.mode === 'present' ? 'present' : 'practice')}
+            onDelete={() => setModal('deleteSession')}
           />
         )}
       </Body>
@@ -528,6 +591,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
             setPagePanelOpen(false);
           }}
           onAdd={addPage}
+          onDelete={requestDeletePage}
         />
       )}
       {!modal && <Snackbar toast={toast} top={live} onDismiss={dismiss} />}
@@ -545,9 +609,11 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
           showTimerOption={screen === 'present'}
           scriptOnly={scriptOnly}
           showTimer={showTimer}
+          showMemos={showMemos}
           fontSize={fontSize}
           onChangeScriptOnly={setScriptOnly}
           onChangeShowTimer={setShowTimer}
+          onChangeShowMemos={setShowMemos}
           onChangeFontSize={changeFontSize}
         />
       ) : (
@@ -576,6 +642,13 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
       />
       <DeleteDeckDialog {...dialog('delete')} onConfirm={deleteDeck} />
       <SignOutDialog {...dialog('signOut')} onConfirm={() => void signOut()} />
+      <DeleteSessionDialog {...dialog('deleteSession')} onConfirm={() => result && deleteSession(result)} />
+      <DeletePageDialog
+        {...dialog('deletePage')}
+        pageNumber={pendingDelete + 1}
+        fromPdf={!!deck?.pages[pendingDelete]?.pdfPage}
+        onConfirm={() => deletePage(pendingDelete)}
+      />
     </SafeAreaView>
   );
 }

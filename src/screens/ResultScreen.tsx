@@ -17,9 +17,11 @@ type Props = {
   fit: boolean;
   onBack: () => void;
   onRetry: () => void;
+  /** Delete this record (asks first). */
+  onDelete: () => void;
 };
 
-export default function ResultScreen({ deck, result, wide, fit, onBack, onRetry }: Props) {
+export default function ResultScreen({ deck, result, wide, fit, onBack, onRetry, onDelete }: Props) {
   const previous = previousSession(deck, result);
   const isCurrent = result.version === deck.version;
   const difference = previous ? result.total - previous.total : 0;
@@ -94,6 +96,9 @@ export default function ResultScreen({ deck, result, wide, fit, onBack, onRetry 
         </FitScroll>
       </View>
       <View style={[s.actions, { justifyContent: 'flex-end' }]}>
+        <Button variant="ghost" icon="trash-2" onPress={onDelete}>
+          기록 삭제
+        </Button>
         <Button onPress={onBack}>대본으로 돌아가기</Button>
         <Button variant="primary" icon="rotate-ccw" disabled={deck.status !== 'ready'} onPress={onRetry}>
           다시 연습하기

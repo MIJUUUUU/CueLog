@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import FitScroll from '../components/FitScroll';
 import WorkspaceTour from '../platform/WorkspaceTour';
+import { ScriptSnapshot, useScriptHistory } from '../hooks/useScriptHistory';
 import FormatBar, { NumberField } from '../components/FormatBar';
 import SlidePane from '../components/SlidePane';
 import { Button, Dialog, Icon, IconButton, s } from '../components/ui';
@@ -39,7 +40,11 @@ type Props = {
   onCountPdf: (count: number) => void;
   onChangeScript: (script: string) => void;
   onChangeAnnotations: (annotations: Annotation[]) => void;
+  /** Put back an earlier script + marks (undo / redo). */
+  onRestore: (snapshot: ScriptSnapshot) => void;
   onOpenSession: (session: Session) => void;
+  /** Remove a rehearsal record (can be undone from the message). */
+  onDeleteSession: (session: Session) => void;
 };
 
 export default function WorkspaceScreen(props: Props) {
@@ -59,9 +64,16 @@ export default function WorkspaceScreen(props: Props) {
         : null,
     [selection, page.script, annotations],
   );
+  const history = useScriptHistory(page.id, { script: page.script, annotations }, props.onRestore);
   function apply(patch: StylePatch) {
-    if (selection)
-      props.onChangeAnnotations(applyStyle(page.script, annotations, selection.start, selection.end, patch));
+    if (!selection) return;
+    history.record('format');
+    props.onChangeAnnotations(applyStyle(page.script, annotations, selection.start, selection.end, patch));
+  }
+  function changeScript(script: string) {
+    if (script === page.script) return;
+    history.record('typing');
+    props.onChangeScript(script);
   }
   return (
     <View style={fit ? styles.fitRoot : { gap: 20 }}>
@@ -153,7 +165,15 @@ export default function WorkspaceScreen(props: Props) {
               />
             </View>
           </View>
-          <FormatBar fontSize={fontSize} selected={selected} onApply={apply} />
+          <FormatBar
+            fontSize={fontSize}
+            selected={selected}
+            onApply={apply}
+            canUndo={history.canUndo}
+            canRedo={history.canRedo}
+            onUndo={history.undo}
+            onRedo={history.redo}
+          />
           <View nativeID="tour-script" style={fit ? { flex: 1, minHeight: 0 } : undefined}>
             <FitScroll fit={fit} style={{ padding: wide ? 20 : 12, gap: 20 }}>
               <ScriptEditor
@@ -164,7 +184,9 @@ export default function WorkspaceScreen(props: Props) {
                 editable={editing && !props.leaving}
                 label={`${pageIndex + 1}쪽 발표 대본`}
                 placeholder="왼쪽 자료를 보며 이 페이지에서 할 말을 적어주세요. 글자를 드래그하면 위의 서식 바로 꾸밀 수 있어요."
-                onChangeText={props.onChangeScript}
+                onChangeText={changeScript}
+                onUndo={history.undo}
+                onRedo={history.redo}
                 onSelect={onSelect}
                 onShortcut={(format) => {
                   const style = selected || {};
@@ -186,7 +208,7 @@ export default function WorkspaceScreen(props: Props) {
       {hasHistory && !fit && (
         <View style={{ gap: 12, marginTop: 16 }}>
           <Text style={s.h2}>연습 기록</Text>
-          <SessionList deck={deck} onOpen={props.onOpenSession} />
+          <SessionList deck={deck} onOpen={props.onOpenSession} onDelete={props.onDeleteSession} />
         </View>
       )}
       {editing && <WorkspaceTour />}
@@ -197,34 +219,71 @@ export default function WorkspaceScreen(props: Props) {
             setHistoryOpen(false);
             props.onOpenSession(session);
           }}
+          onDelete={(session) => {
+            if (deck.sessions.length <= 1) setHistoryOpen(false);
+            props.onDeleteSession(session);
+          }}
         />
       </Dialog>
     </View>
   );
 }
 
-function SessionList({ deck, onOpen }: { deck: Deck; onOpen: (session: Session) => void }) {
+function SessionList({
+  deck,
+  onOpen,
+  onDelete,
+}: {
+  deck: Deck;
+  onOpen: (session: Session) => void;
+  onDelete: (session: Session) => void;
+}) {
+  // Deleting asks right in the row: "삭제할까요? [삭제] [취소]".
+  const [confirming, setConfirming] = useState<string | null>(null);
   return (
     <View style={{ gap: 12 }}>
       {deck.sessions.slice(0, 6).map((session) => (
-        <Pressable key={session.id} accessibilityRole="button" onPress={() => onOpen(session)} style={shared.listRow}>
-          <Icon name="clock" />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={s.body}>
-              {session.mode === 'present' ? '실전 연습' : '발표 연습'} · {formatTime(session.total)}
-            </Text>
-            <Text style={s.muted}>
-              {new Date(session.date).toLocaleString('ko-KR')} · {session.complete ? '전체' : '부분'}
-              {session.version !== deck.version ? ' · 이전 자료' : ''}
-            </Text>
-          </View>
-          <Icon name="chevron-right" />
-        </Pressable>
+        <View key={session.id} style={[shared.listRow, { paddingVertical: 0, paddingRight: 8 }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${new Date(session.date).toLocaleString('ko-KR')} 연습 기록 열기`}
+            onPress={() => onOpen(session)}
+            style={styles.sessionMain}
+          >
+            <Icon name="clock" />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={s.body}>
+                {session.mode === 'present' ? '실전 연습' : '발표 연습'} · {formatTime(session.total)}
+              </Text>
+              <Text style={s.muted}>
+                {new Date(session.date).toLocaleString('ko-KR')} · {session.complete ? '전체' : '부분'}
+                {session.version !== deck.version ? ' · 이전 자료' : ''}
+              </Text>
+            </View>
+          </Pressable>
+          {confirming === session.id ? (
+            <View style={s.actions}>
+              <Text style={[s.muted, { fontSize: 13 }]}>삭제할까요?</Text>
+              <Button compact variant="danger" onPress={() => (setConfirming(null), onDelete(session))}>
+                삭제
+              </Button>
+              <Button compact variant="ghost" onPress={() => setConfirming(null)}>
+                취소
+              </Button>
+            </View>
+          ) : (
+            <>
+              <IconButton name="trash-2" label="연습 기록 삭제" size={16} onPress={() => setConfirming(session.id)} />
+              <Icon name="chevron-right" />
+            </>
+          )}
+        </View>
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  sessionMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   fitRoot: { flex: 1, minHeight: 0, gap: 16 },
 });

@@ -3,7 +3,7 @@ import { Animated, FlatList, Platform, Pressable, StyleSheet, Text, useWindowDim
 import { Page } from '../core/model';
 import { PdfThumbnail } from '../platform/pdf';
 import { theme } from '../theme';
-import { Button, IconButton, s } from './ui';
+import { Button, Icon, IconButton, s } from './ui';
 
 type Props = {
   open: boolean;
@@ -14,6 +14,8 @@ type Props = {
   onClose: () => void;
   onSelect: (index: number) => void;
   onAdd: () => void;
+  /** Delete a page (edit mode, more than one page). */
+  onDelete: (index: number) => void;
 };
 
 const LIST_ID = 'page-drawer-list';
@@ -27,11 +29,26 @@ if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getEle
     #${LIST_ID}::-webkit-scrollbar { width: 6px; }
     #${LIST_ID}::-webkit-scrollbar-track { background: transparent; }
     #${LIST_ID}::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 3px; }
+    /* the delete button shows when the pointer is over its page card (or it has keyboard focus) */
+    [data-page-delete] { opacity: 0; transition: opacity 120ms; }
+    [data-page-card]:hover [data-page-delete], [data-page-delete]:focus-visible { opacity: 1; }
+    [data-page-delete]:hover { border-color: var(--c-danger) !important; }
   `;
   document.head.appendChild(style);
 }
 
-export default function PageDrawer({ open, pages, pdf, selected, editable, onClose, onSelect, onAdd }: Props) {
+export default function PageDrawer({
+  open,
+  pages,
+  pdf,
+  selected,
+  editable,
+  onClose,
+  onSelect,
+  onAdd,
+  onDelete,
+}: Props) {
+  const canDelete = editable && pages.length > 1;
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(320, Math.max(260, width * 0.62));
   const progress = useRef(new Animated.Value(0)).current;
@@ -85,6 +102,7 @@ export default function PageDrawer({ open, pages, pdf, selected, editable, onClo
               accessibilityState={{ selected: index === selected }}
               onPress={() => onSelect(index)}
               style={[styles.page, index === selected && styles.selected]}
+              {...({ dataSet: { pageCard: '1' } } as any)}
             >
               <View pointerEvents="none" style={styles.thumbnail}>
                 {pdf && item.pdfPage ? (
@@ -98,6 +116,18 @@ export default function PageDrawer({ open, pages, pdf, selected, editable, onClo
                 )}
               </View>
               <Text style={styles.pageLabel}>{index + 1}쪽</Text>
+              {canDelete && (
+                // Web shows it while the pointer is over the card (CSS above); touch devices always show it.
+                <Pressable
+                  {...({ dataSet: { pageDelete: '1' } } as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${index + 1}쪽 삭제`}
+                  onPress={() => onDelete(index)}
+                  style={styles.delete}
+                >
+                  <Icon name="trash-2" size={15} color={theme.colors.danger} />
+                </Pressable>
+              )}
             </Pressable>
           )}
         />
@@ -145,6 +175,23 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: theme.glass.drawer,
     gap: 8,
+  },
+  delete: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    shadowColor: '#0B1220',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
   },
   selected: { borderColor: theme.colors.primary, backgroundColor: theme.colors.soft },
   thumbnail: {

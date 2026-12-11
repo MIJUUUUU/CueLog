@@ -50,6 +50,18 @@ export default function Snackbar({
           <Icon name={icon.name} size={14} color={icon.color} />
         </View>
         <Text style={styles.text}>{shown.text}</Text>
+        {shown.action && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              shown.action!.onPress();
+              onDismiss();
+            }}
+            style={({ hovered }: any) => [styles.action, hovered && { opacity: 0.8 }]}
+          >
+            <Text style={styles.actionText}>{shown.action.label}</Text>
+          </Pressable>
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -81,5 +93,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: c.toastText,
   },
+  action: { marginLeft: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: c.toastText },
+  actionText: { color: c.toast, fontSize: 13, fontWeight: '700' },
   text: { color: c.toastText, fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1 },
 });
