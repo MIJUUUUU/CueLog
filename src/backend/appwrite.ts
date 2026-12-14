@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { AuthProvider, normalizeEmail, User } from '../core/auth';
 import { Deck } from '../core/model';
+import { serverPdfIdOf, toServerPdfRef } from '../core/pdfRefs';
 import { localBackend } from './local';
 import { Backend, BackendError, ProfilePatch } from './types';
 
@@ -12,12 +13,13 @@ import { Backend, BackendError, ProfilePatch } from './types';
  * - Accounts: Appwrite accounts. Profile fields (nickname, character, consents…) live in the account prefs.
  * - Decks: configured database and collection IDs; one document per deck (ID = the app's deck ID),
  *   readable/writable only by its owner (document security).
- * - PDFs: stay on this device for now (uploaded only when sharing — see docs/BACKEND.md).
+ * - PDFs: private Appwrite Storage files, referenced by ID from the deck JSON.
  */
 const ENDPOINT = (process.env.EXPO_PUBLIC_APPWRITE_ENDPOINT || '').replace(/\/$/, '');
 const PROJECT = process.env.EXPO_PUBLIC_APPWRITE_PROJECT || '';
 const DATABASE = process.env.EXPO_PUBLIC_APPWRITE_DATABASE || 'cuelog';
 const DECKS = process.env.EXPO_PUBLIC_APPWRITE_COLLECTION || 'decks';
+const PDF_BUCKET = process.env.EXPO_PUBLIC_APPWRITE_PDF_BUCKET || '';
 /** Appwrite's cookie fallback for clients that can't keep its cookie (the iPad, strict browsers). */
 const FALLBACK_KEY = 'cuelog:appwrite-session';
 const OAUTH_STATE_KEY = 'cuelog:oauth:state';
@@ -31,6 +33,14 @@ const fallbackReady = AsyncStorage.getItem(FALLBACK_KEY)
 type AppwriteError = { message?: string; code?: number; type?: string };
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await send(method, path, body === undefined ? undefined : JSON.stringify(body), {
+    'Content-Type': 'application/json',
+  });
+  const text = await response.text();
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+async function send(method: string, path: string, body?: BodyInit, extraHeaders: Record<string, string> = {}) {
   await fallbackReady;
   let response: Response;
   try {
@@ -38,13 +48,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       method,
       credentials: 'include',
       headers: {
-        'Content-Type': 'application/json',
         'X-Appwrite-Project': PROJECT,
         'X-Appwrite-Response-Format': '1.6.0',
         ...(Platform.OS !== 'web' ? { 'X-Appwrite-Platform': 'ios' } : {}),
         ...(fallbackCookies ? { 'X-Fallback-Cookies': fallbackCookies } : {}),
+        ...extraHeaders,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body,
     });
   } catch {
     throw new Error('network');
@@ -54,11 +64,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     fallbackCookies = fallback;
     AsyncStorage.setItem(FALLBACK_KEY, fallback).catch(() => {});
   }
-  const text = await response.text();
   if (response.status === 429) throw new BackendError('시도가 너무 많아요. 잠시 후 다시 시도해주세요.');
-  const data = text ? JSON.parse(text) : null;
-  if (!response.ok) throw Object.assign(new Error(data?.message || `HTTP ${response.status}`), data as AppwriteError);
-  return data as T;
+  if (!response.ok) {
+    const data = (await response.json().catch(() => null)) as AppwriteError | null;
+    throw Object.assign(new Error(data?.message || `HTTP ${response.status}`), data);
+  }
+  return response;
 }
 
 const errorType = (e: unknown) => (e as AppwriteError)?.type || '';
@@ -274,6 +285,42 @@ export const appwriteBackend: Backend = {
       }
     },
   },
-  // PDFs stay on this device for now.
-  files: localBackend.files,
+  files: {
+    async savePdf(file) {
+      if (!PDF_BUCKET) throw new BackendError('PDF 저장소가 설정되지 않았어요. 관리자에게 알려주세요.');
+      if (!file.size || file.size > 20 * 1024 * 1024) throw new BackendError('PDF는 20MB 이하로 선택해주세요.');
+      const id = newId();
+      const path = `/storage/buckets/${PDF_BUCKET}/files`;
+      const chunkSize = 5 * 1024 * 1024;
+      const owner = toUser(await request<Account>('GET', '/account')).id;
+      const permissions = ['read', 'update', 'delete'].map((action) => `${action}("user:${owner}")`);
+      try {
+        for (let start = 0; start < file.size; start += chunkSize) {
+          const end = Math.min(start + chunkSize, file.size);
+          const form = new FormData();
+          form.append('fileId', id);
+          form.append('file', file.slice(start, end, 'application/pdf'), 'presentation.pdf');
+          permissions.forEach((permission) => form.append('permissions[]', permission));
+          await send('POST', path, form, {
+            ...(file.size > chunkSize ? { 'Content-Range': `bytes ${start}-${end - 1}/${file.size}` } : {}),
+            ...(start > 0 ? { 'X-Appwrite-ID': id } : {}),
+          });
+        }
+      } catch (error) {
+        if (errorCode(error) === 404)
+          throw new BackendError('PDF 저장소를 찾지 못했어요. Appwrite 버킷 설정을 확인해주세요.');
+        if (errorCode(error) === 403)
+          throw new BackendError('PDF 저장소 권한이 없어요. Appwrite 버킷 권한을 확인해주세요.');
+        throw error;
+      }
+      return toServerPdfRef(id);
+    },
+    async loadPdf(ref) {
+      const id = serverPdfIdOf(ref);
+      if (!id) return localBackend.files.loadPdf(ref); // PDFs imported before server storage was enabled.
+      if (!PDF_BUCKET) throw new BackendError('PDF 저장소가 설정되지 않았어요. 관리자에게 알려주세요.');
+      const response = await send('GET', `/storage/buckets/${PDF_BUCKET}/files/${id}/download`);
+      return response.blob();
+    },
+  },
 };

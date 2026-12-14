@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newDeck } from '../src/core/model';
-import { isDataUrl, orphanPdfIds, pdfIdOf, toPdfRef } from '../src/core/pdfRefs';
+import { isDataUrl, orphanPdfIds, pdfIdOf, serverPdfIdOf, toPdfRef, toServerPdfRef } from '../src/core/pdfRefs';
 
 const deckWith = (pdf?: string) => ({ ...newDeck('발표', 600), pdf });
 
@@ -9,6 +9,9 @@ test('PDF reference round-trips and ignores other values', () => {
   assert.equal(pdfIdOf(toPdfRef('abc')), 'abc');
   assert.equal(pdfIdOf('data:application/pdf;base64,AAAA'), null);
   assert.equal(pdfIdOf(undefined), null);
+  assert.equal(serverPdfIdOf(toServerPdfRef('xyz')), 'xyz');
+  assert.equal(serverPdfIdOf(toPdfRef('abc')), null);
+  assert.equal(pdfIdOf(toServerPdfRef('xyz')), null);
   assert.equal(isDataUrl('data:application/pdf;base64,AAAA'), true);
   assert.equal(isDataUrl(toPdfRef('abc')), false);
 });

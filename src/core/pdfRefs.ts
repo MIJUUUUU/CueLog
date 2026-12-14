@@ -5,9 +5,13 @@ import { Deck } from './model';
  * (e.g. `cuelog-pdf:abc123`) instead of the whole file, so saving a deck stays small.
  */
 const PREFIX = 'cuelog-pdf:';
+const SERVER_PREFIX = 'appwrite-pdf:';
 
 export const toPdfRef = (id: string) => `${PREFIX}${id}`;
 export const pdfIdOf = (ref: string | undefined) => (ref?.startsWith(PREFIX) ? ref.slice(PREFIX.length) : null);
+export const toServerPdfRef = (id: string) => `${SERVER_PREFIX}${id}`;
+export const serverPdfIdOf = (ref: string | undefined) =>
+  ref?.startsWith(SERVER_PREFIX) ? ref.slice(SERVER_PREFIX.length) : null;
 export const isDataUrl = (ref: string | undefined) => !!ref?.startsWith('data:');
 
 /** Stored PDF ids that no deck points to anymore (deleted deck, replaced PDF). `keep` protects ids not yet saved in any deck. */
