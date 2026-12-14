@@ -18,10 +18,10 @@ export default function ScriptText({ text, annotations, fontSize, onMemo, showMe
   const pieces = runs(text, annotations);
   return (
     <Text selectable style={{ fontSize, lineHeight: fontSize * 1.75, color: theme.colors.text, padding: 8 }}>
-      {pieces.map(({ start, text: part, style }, i) => [
+      {pieces.map(({ start, text: part, style }) => (
         <Text
           key={start}
-          onPress={style.memo && onMemo ? () => onMemo(style.memo!) : undefined}
+          onPress={style.memo && onMemo && showMemos ? () => onMemo(style.memo!) : undefined}
           style={{
             backgroundColor: style.color ? markBackground(style.color) : undefined,
             color: style.textColor ? inkColor(style.textColor) : undefined,
@@ -30,7 +30,7 @@ export default function ScriptText({ text, annotations, fontSize, onMemo, showMe
             textDecorationLine:
               style.underline && style.strike
                 ? 'underline line-through'
-                : style.underline || style.memo
+                : style.underline || (style.memo && showMemos)
                   ? 'underline'
                   : style.strike
                     ? 'line-through'
@@ -38,16 +38,8 @@ export default function ScriptText({ text, annotations, fontSize, onMemo, showMe
           }}
         >
           {part}
-        </Text>,
-        showMemos && style.memo && pieces[i + 1]?.style.memo !== style.memo ? (
-          <Text
-            key={`${start}-note`}
-            style={{ fontSize: fontSize * 0.68, backgroundColor: theme.colors.note, color: theme.colors.noteText }}
-          >
-            {`  ${style.memo}  `}
-          </Text>
-        ) : null,
-      ])}
+        </Text>
+      ))}
     </Text>
   );
 }

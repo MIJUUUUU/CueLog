@@ -131,13 +131,13 @@ export default function RehearsalScreen(props: Props) {
           </Button>
         </View>
       </View>
-      <Text style={[s.muted, { textAlign: 'center' }]}>
-        {Platform.OS === 'web'
-          ? practice
+      {practice && (
+        <Text style={[s.muted, { textAlign: 'center' }]}>
+          {Platform.OS === 'web'
             ? '방향키로 페이지를 넘기고, 스페이스로 일시정지·계속할 수 있어요.'
-            : '방향키로 페이지를 넘길 수 있어요. 실전은 시간을 재거나 기록을 남기지 않아요.'
-          : '페이지를 넘기며 내 속도로 진행하세요.'}
-      </Text>
+            : '페이지를 넘기며 내 속도로 진행하세요.'}
+        </Text>
+      )}
     </View>
   );
 }

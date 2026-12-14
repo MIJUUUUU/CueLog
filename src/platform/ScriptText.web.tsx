@@ -8,9 +8,9 @@ export type ScriptTextProps = {
   text: string;
   annotations: Annotation[];
   fontSize: number;
-  /** Tapping marked text that has a memo (used when the notes are hidden). */
+  /** Tapping marked text opens its memo when memo display is on. */
   onMemo?: (memo: string, anchor?: SelectionAnchor) => void;
-  /** Show each memo as a small sticky note right after its text. */
+  /** Show memo markers that open a popover when tapped. */
   showMemos?: boolean;
 };
 
@@ -28,14 +28,13 @@ export default function ScriptText({ text, annotations, fontSize, onMemo, showMe
         padding: 8,
       }}
     >
-      {pieces.map(({ start, text: part, style }, i) => {
+      {pieces.map(({ start, text: part, style }) => {
         const lines = [style.underline && 'underline', style.strike && 'line-through'].filter(Boolean).join(' ');
         const span = (
           <span
             key={start}
-            title={style.memo || undefined}
             onClick={
-              style.memo && onMemo && !showMemos
+              style.memo && onMemo && showMemos
                 ? (e) => {
                     const r = e.currentTarget.getBoundingClientRect();
                     onMemo(style.memo!, { left: r.left, top: r.top, bottom: r.bottom });
@@ -49,39 +48,16 @@ export default function ScriptText({ text, annotations, fontSize, onMemo, showMe
               fontSize: style.size ? Math.round(fontSize * style.size) : undefined,
               textDecoration: lines || undefined,
               textDecorationThickness: lines ? 2 : undefined,
-              borderBottom: style.memo ? `2px dotted ${theme.colors.primary}` : undefined,
+              borderBottom: style.memo && showMemos ? `2px dotted ${theme.colors.primary}` : undefined,
               borderRadius: style.color ? 3 : undefined,
-              cursor: style.memo && onMemo && !showMemos ? 'pointer' : undefined,
+              cursor: style.memo && onMemo && showMemos ? 'pointer' : undefined,
             }}
           >
             {part}
           </span>
         );
-        const note =
-          showMemos && style.memo && pieces[i + 1]?.style.memo !== style.memo ? (
-            <span key={`${start}-note`} style={noteStyle}>
-              {style.memo}
-            </span>
-          ) : null;
-        return note ? [span, note] : span;
+        return span;
       })}
     </div>
   );
 }
-
-/** Small sticky note after memo'd text, like a note written in a book. */
-const noteStyle: React.CSSProperties = {
-  display: 'inline-block',
-  margin: '0 4px 0 6px',
-  padding: '1px 8px 2px',
-  borderRadius: '4px 4px 4px 0',
-  background: theme.colors.note,
-  color: theme.colors.noteText,
-  fontSize: '0.68em',
-  fontWeight: 500,
-  lineHeight: 1.5,
-  verticalAlign: '0.15em',
-  whiteSpace: 'normal',
-  maxWidth: '100%',
-  boxShadow: '0 1px 0 rgba(0, 0, 0, 0.06)',
-};

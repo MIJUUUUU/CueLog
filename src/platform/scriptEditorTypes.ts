@@ -1,4 +1,5 @@
 import { Annotation } from '../core/model';
+import { SelectionAnchor } from '../core/selection';
 
 export type TextRange = { start: number; end: number };
 /** Formats with a keyboard shortcut (⌘/Ctrl + key). */
@@ -26,6 +27,8 @@ export type ScriptEditorProps = {
   placeholder?: string;
   onChangeText?: (text: string) => void;
   onSelect: (range: TextRange | null) => void;
+  /** Read-only: open a memo when its marked text is tapped. */
+  onMemo?: (memo: string, anchor?: SelectionAnchor) => void;
   /** A format shortcut was pressed while text is selected. */
   onShortcut?: (format: ShortcutFormat) => void;
   /** ⌘Z / ⌘⇧Z (Ctrl+Z / Ctrl+Y) inside the script. */

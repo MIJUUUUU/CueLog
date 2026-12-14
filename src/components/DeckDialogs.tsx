@@ -129,7 +129,6 @@ export function CreateDeckDialog({
     <Dialog
       {...base}
       title="새 발표 만들기"
-      icon="plus"
       description="제목과 목표 시간을 정해주세요."
       footer={
         <>
@@ -356,14 +355,11 @@ export function ReplacePdfDialog({ onConfirm, ...base }: Base & { onConfirm: () 
   return (
     <Dialog
       {...base}
-      title="PDF를 불러올까요?"
+      title="PDF를 교체할까요?"
       icon="file-text"
       footer={<ConfirmFooter label="파일 선택" icon="upload" onCancel={base.onClose} onConfirm={onConfirm} />}
     >
-      <Text style={s.body}>
-        같은 번호의 페이지에 쓴 대본과 메모는 그대로 남아요. 새 PDF가 더 짧으면 남는 대본은 맨 뒤에 대본만 있는 페이지로
-        두어요. 이전 연습 기록은 별도 자료 버전으로 남아요.
-      </Text>
+      <Text style={s.body}>PDF만 교체되고, 대본과 메모는 그대로 남아요.</Text>
     </Dialog>
   );
 }

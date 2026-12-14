@@ -1,4 +1,4 @@
-import { User } from '../core/auth';
+import { AuthProvider, User } from '../core/auth';
 import { Deck } from '../core/model';
 
 /**
@@ -20,6 +20,8 @@ export interface AuthBackend {
   current(): Promise<User | null>;
   signUp(input: { name: string; email: string; password: string }): Promise<User>;
   signIn(input: { email: string; password: string }): Promise<User>;
+  /** Start a browser OAuth redirect when this backend supports it. */
+  startOAuth?(provider: AuthProvider): void;
   signOut(): Promise<void>;
   updateProfile(userId: string, patch: ProfilePatch): Promise<User>;
 }

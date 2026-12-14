@@ -18,6 +18,7 @@ export default function ScriptEditor({
   placeholder,
   onChangeText,
   onSelect,
+  onMemo,
 }: ScriptEditorProps) {
   const [selecting, setSelecting] = useState(false);
   const report = (e: { nativeEvent: { selection: { start: number; end: number } } }) => {
@@ -58,7 +59,7 @@ export default function ScriptEditor({
           />
         </>
       ) : (
-        <ScriptText text={text} annotations={annotations} fontSize={fontSize} />
+        <ScriptText text={text} annotations={annotations} fontSize={fontSize} showMemos onMemo={onMemo} />
       )}
     </View>
   );

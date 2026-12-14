@@ -50,7 +50,7 @@ export default function SelectionTools({
     <div
       ref={root}
       role="region"
-      aria-label="선택한 대본 편집 도구"
+      aria-label="메모"
       style={{
         position: 'fixed',
         ...position,

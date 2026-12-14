@@ -64,11 +64,6 @@ export default function AppHeader(props: Props) {
               </View>
             )
           )}
-          {screen !== 'home' && (
-            <Button variant="ghost" compact icon="grid" loading={leaving} onPress={props.onHome}>
-              내 발표
-            </Button>
-          )}
           <ProfileMenu
             user={props.user}
             dark={props.dark}

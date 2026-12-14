@@ -21,6 +21,7 @@ export default function ScriptEditor({
   placeholder,
   onChangeText,
   onSelect,
+  onMemo,
   onShortcut,
   onUndo,
   onRedo,
@@ -39,11 +40,9 @@ export default function ScriptEditor({
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || composing.current) return;
-    // Read-only shows each memo as a small sticky note after its text; while writing only the dotted line shows.
-    const notes = !editable;
-    if (matches(el, pieces, text, fontSize, notes)) return;
+    if (matches(el, pieces, text, fontSize)) return;
     const caret = currentRange(el) ?? (document.activeElement?.tagName === 'INPUT' ? null : lastSelection.current);
-    build(el, pieces, text, fontSize, notes);
+    build(el, pieces, text, fontSize);
     if (caret && (document.activeElement === el || !editable)) setRange(el, caret);
   }, [pieces, text, fontSize, tick, editable]);
 
@@ -176,14 +175,15 @@ export default function ScriptEditor({
           insertText(e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
         }}
         onDrop={(e) => e.preventDefault()}
-        onClick={() => {
-          // Read-only: tapping marked text with a memo selects that mark so the bar shows its memo.
+        onClick={(e) => {
+          // Read-only: tapping a memo mark opens it and selects its text for the format bar.
           if (editable || !window.getSelection()?.isCollapsed) return;
-          const span = (window.getSelection()?.anchorNode?.parentElement as HTMLElement | null)?.closest?.(
-            '[data-memo]',
-          );
-          if (span instanceof HTMLElement && root.current?.contains(span))
+          const span = (e.target as HTMLElement | null)?.closest?.('[data-memo]');
+          if (span instanceof HTMLElement && root.current?.contains(span)) {
+            const bounds = span.getBoundingClientRect();
+            onMemo?.(span.dataset.memoText || '', { left: bounds.left, top: bounds.top, bottom: bounds.bottom });
             setRange(root.current, { start: Number(span.dataset.start), end: Number(span.dataset.end) });
+          }
         }}
       />
     </div>
@@ -219,40 +219,12 @@ export function markCss(style: MarkStyle, fontSize: number): Partial<CSSStyleDec
 
 // ---- DOM helpers ----
 
-/** Sticky-note look for memos (read-only). Shared with the rehearsal view through the `cuelog-note` class. */
-export const NOTE_CSS = `
-[data-note]::after, .cuelog-note {
-  content: attr(data-note);
-  display: inline-block;
-  margin: 0 4px 0 6px;
-  padding: 1px 8px 2px;
-  border-radius: 4px 4px 4px 0;
-  background: ${theme.colors.note};
-  color: ${theme.colors.noteText};
-  font-size: 0.68em;
-  font-weight: 500;
-  line-height: 1.5;
-  vertical-align: 0.15em;
-  text-decoration: none;
-  white-space: normal;
-  max-width: 100%;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
-}
-[data-note]::before { content: none; }
-`;
-if (typeof document !== 'undefined' && !document.getElementById('cuelog-note-style')) {
-  const style = document.createElement('style');
-  style.id = 'cuelog-note-style';
-  style.textContent = NOTE_CSS;
-  document.head.appendChild(style);
-}
-
 const isEnd = (n: Node) => n.nodeName === 'BR' && (n as HTMLElement).dataset.end === '1';
 const needsEnd = (text: string) => !text || text.endsWith('\n');
 
-function build(el: HTMLElement, pieces: Run[], text: string, fontSize: number, notes: boolean) {
+function build(el: HTMLElement, pieces: Run[], text: string, fontSize: number) {
   el.replaceChildren();
-  pieces.forEach((piece, i) => {
+  pieces.forEach((piece) => {
     if (isPlain(piece.style)) {
       el.appendChild(document.createTextNode(piece.text));
       return;
@@ -264,9 +236,7 @@ function build(el: HTMLElement, pieces: Run[], text: string, fontSize: number, n
     span.dataset.end = String(piece.end);
     if (piece.style.memo) {
       span.dataset.memo = '1';
-      span.title = piece.style.memo;
-      // The note goes after the last piece of the memo's text. A CSS ::after keeps it out of the text itself.
-      if (notes && pieces[i + 1]?.style.memo !== piece.style.memo) span.dataset.note = piece.style.memo;
+      span.dataset.memoText = piece.style.memo;
     }
     Object.assign(span.style, markCss(piece.style, fontSize));
     el.appendChild(span);
@@ -277,12 +247,12 @@ function build(el: HTMLElement, pieces: Run[], text: string, fontSize: number, n
     br.dataset.end = '1';
     el.appendChild(br);
   }
-  el.dataset.font = `${fontSize}|${notes}`;
+  el.dataset.font = `${fontSize}`;
 }
 
 /** Does the DOM already show these runs? Text nodes split by the browser count as one piece. */
-function matches(el: HTMLElement, pieces: Run[], text: string, fontSize: number, notes: boolean) {
-  if (el.dataset.font !== `${fontSize}|${notes}`) return false;
+function matches(el: HTMLElement, pieces: Run[], text: string, fontSize: number) {
+  if (el.dataset.font !== `${fontSize}`) return false;
   const shown: [string, string][] = [];
   let hasEnd = false;
   for (const node of Array.from(el.childNodes)) {

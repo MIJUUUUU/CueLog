@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Deck } from '../core/model';
-import { backend } from '../backend';
+import { backend, BackendError } from '../backend';
 
 const AUTOSAVE_DELAY = 600;
 const SAVE_ERROR = '저장에 실패했어요. 저장 공간을 확인한 뒤 다시 시도해주세요.';
 const LOAD_ERROR = '저장소를 열지 못했어요. 새로고침 후 다시 시도해주세요.';
+const loadMessage = (error: unknown) => (error instanceof BackendError ? error.message : LOAD_ERROR);
 
 /**
  * Loads decks from device storage and keeps them saved.
@@ -68,10 +69,10 @@ export function useDeckStore(userId: string, notify: (text: string, kind?: 'erro
   useEffect(() => {
     load()
       .then(() => setLoaded(true))
-      .catch(() => {
+      .catch((error) => {
         setLoadFailed(true);
         setLoaded(true);
-        setStatus(LOAD_ERROR);
+        setStatus(loadMessage(error));
       });
   }, []);
 
@@ -100,8 +101,12 @@ export function useDeckStore(userId: string, notify: (text: string, kind?: 'erro
       .then(() => {
         setLoadFailed(false);
         setLoaded(true);
+        setStatus('');
       })
-      .catch(() => setLoaded(true));
+      .catch((error) => {
+        setLoaded(true);
+        setStatus(loadMessage(error));
+      });
   }
 
   /**

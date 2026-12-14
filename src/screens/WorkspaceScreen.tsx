@@ -9,6 +9,8 @@ import { Button, Dialog, Icon, IconButton, s } from '../components/ui';
 import { applyStyle, selectionStyle, StylePatch } from '../core/annotations';
 import { Annotation, Deck, formatTime, Page, Session } from '../core/model';
 import ScriptEditor from '../platform/ScriptEditor';
+import SelectionTools from '../platform/SelectionTools';
+import { SelectionAnchor } from '../core/selection';
 import { TextRange } from '../platform/scriptEditorTypes';
 import { theme } from '../theme';
 import { RehearsalMode, SCRIPT_FONT } from './types';
@@ -27,6 +29,8 @@ type Props = {
   /** Fill the window without page scroll; only the script area scrolls. */
   fit: boolean;
   fontSize: number;
+  showTour: boolean;
+  onTourDone: () => void;
   leaving: boolean;
   importing: boolean;
   /** Absolute base size in px. */
@@ -54,8 +58,10 @@ export default function WorkspaceScreen(props: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const hasHistory = !editing && deck.sessions.length > 0;
   const [selection, setSelection] = useState<TextRange | null>(null);
+  const [memo, setMemo] = useState<{ text: string; anchor?: SelectionAnchor } | null>(null);
   const onSelect = useCallback((range: TextRange | null) => setSelection(range), []);
   useEffect(() => setSelection(null), [page.id, mode]);
+  useEffect(() => setMemo(null), [page.id, mode]);
   const annotations = page.annotations || [];
   const selected = useMemo(
     () =>
@@ -188,6 +194,7 @@ export default function WorkspaceScreen(props: Props) {
                 onUndo={history.undo}
                 onRedo={history.redo}
                 onSelect={onSelect}
+                onMemo={editing ? undefined : (text, anchor) => setMemo({ text, anchor })}
                 onShortcut={(format) => {
                   const style = selected || {};
                   if (format === 'bold') apply({ bold: !style.bold });
@@ -211,7 +218,18 @@ export default function WorkspaceScreen(props: Props) {
           <SessionList deck={deck} onOpen={props.onOpenSession} onDelete={props.onDeleteSession} />
         </View>
       )}
-      {editing && <WorkspaceTour />}
+      {editing && props.showTour && <WorkspaceTour onDone={props.onTourDone} />}
+      {memo && (
+        <SelectionTools anchor={memo.anchor} onClose={() => setMemo(null)}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 14, maxWidth: 360 }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={s.label}>메모</Text>
+              <Text style={s.body}>{memo.text}</Text>
+            </View>
+            <IconButton name="x" label="메모 닫기" size={16} onPress={() => setMemo(null)} />
+          </View>
+        </SelectionTools>
+      )}
       <Dialog visible={historyOpen} title="연습 기록" onClose={() => setHistoryOpen(false)}>
         <SessionList
           deck={deck}

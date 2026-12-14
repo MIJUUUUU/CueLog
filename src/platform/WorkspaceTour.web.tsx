@@ -7,7 +7,6 @@ import { FORMAT_BAR_ID } from './scriptEditorTypes';
 const c = theme.colors;
 const mascot = require('../../assets/brand/cuelog-mascot-v1.png');
 const OFF_KEY = 'cuelog:tour:workspace'; // '1' = "다시 보지 않기"
-const SEEN_KEY = 'cuelog:tour:workspace:seen'; // shown once per browser session
 
 /** Settings: is the feature guide on? */
 export function isTourOn() {
@@ -17,13 +16,11 @@ export function isTourOn() {
     return true;
   }
 }
-/** Settings: turn the guide on (it shows again on the next visit to the script page) or off. */
+/** Settings: turn the guide on for newly created presentations or off. */
 export function setTourOn(on: boolean) {
   try {
-    if (on) {
-      localStorage.removeItem(OFF_KEY);
-      sessionStorage.removeItem(SEEN_KEY);
-    } else localStorage.setItem(OFF_KEY, '1');
+    if (on) localStorage.removeItem(OFF_KEY);
+    else localStorage.setItem(OFF_KEY, '1');
   } catch {}
 }
 
@@ -54,19 +51,19 @@ type Box = { left: number; top: number; width: number; height: number };
 const CARD_W = 340;
 const GAP = 14;
 
-function storage(kind: 'local' | 'session') {
+function storage() {
   try {
-    return kind === 'local' ? window.localStorage : window.sessionStorage;
+    return window.localStorage;
   } catch {
     return null;
   }
 }
 
 /**
- * First visit to the script page: dims the screen and highlights one part at a time with a short explanation.
- * Clicking anywhere goes to the next part. "다시 보지 않기" turns it off for good; otherwise it shows once per session.
+ * First entry after creating a presentation: highlights each part of the editor.
+ * "다시 보지 않기" keeps it off for future presentations.
  */
-export default function WorkspaceTour() {
+export default function WorkspaceTour({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
@@ -75,16 +72,19 @@ export default function WorkspaceTour() {
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (storage('local')?.getItem(OFF_KEY) === '1' || storage('session')?.getItem(SEEN_KEY) === '1') return;
-    const timer = setTimeout(() => setOpen(true), 400); // let the page lay out first
-    return () => clearTimeout(timer);
+    if (!isTourOn()) {
+      onDone();
+      return;
+    }
+    const frame = requestAnimationFrame(() => setOpen(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const close = useCallback(() => {
     setOpen(false);
-    storage('session')?.setItem(SEEN_KEY, '1');
-    if (never) storage('local')?.setItem(OFF_KEY, '1');
-  }, [never]);
+    if (never) storage()?.setItem(OFF_KEY, '1');
+    onDone();
+  }, [never, onDone]);
 
   const next = useCallback(() => {
     // Skip parts that are not on screen.

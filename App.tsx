@@ -97,6 +97,8 @@ export default function App() {
             initialMode={authView === 'signUp' ? 'signUp' : 'logIn'}
             onSignUp={auth.signUp}
             onLogIn={auth.signIn}
+            onSocialSignIn={auth.startSocialSignIn}
+            initialError={auth.authError}
             onBack={() => setAuthView('replay')}
           />
         )}
@@ -129,6 +131,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
 
   const [screen, setScreen] = useState<Screen>('home');
   const [active, setActive] = useState('');
+  const [tourDeckId, setTourDeckId] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pagePanelOpen, setPagePanelOpen] = useState(false);
   const [modal, setModal] = useState<Modal | null>(null);
@@ -244,6 +247,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
       );
   }
   function openDeck(d: Deck) {
+    setTourDeckId(null);
     setActive(d.id);
     setPageIndex(
       Math.max(
@@ -271,6 +275,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
       // Leaving a deck: say it was saved, so a mistaken click is easy to notice and nothing feels lost.
       if (deck && (screen === 'editor' || screen === 'ready')) notify(`자동 저장됨 · ${deck.title}`, 'success');
       setScreen('home');
+      setTourDeckId(null);
       setLeaving(false);
       return true;
     }
@@ -331,6 +336,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     const d = newDeck(title.trim(), target * 60);
     setDecks((items) => [d, ...items]);
     openDeck(d);
+    setTourDeckId(d.id);
     setModal(null);
   }
   function saveSettings() {
@@ -347,12 +353,14 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   }
   function complete() {
     update({ status: 'ready' });
+    setTourDeckId(null);
     setScreen('ready');
     setModal(null);
     notify('페이지별 발표 대본이 완성됐어요. 연습을 시작해보세요.', 'success');
   }
   function edit() {
     update({ status: 'draft' });
+    setTourDeckId(null);
     setScreen('editor');
   }
   /** Ask first only when the page has script; empty pages go right away. Either way it can be undone. */
@@ -600,6 +608,8 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
             width={width}
             fit={fit}
             fontSize={fontSize}
+            showTour={screen === 'editor' && tourDeckId === deck.id}
+            onTourDone={() => setTourDeckId(null)}
             leaving={leaving}
             importing={importing}
             onChangeFontSize={(px) => changeFontSize(px - fontSize)}
@@ -719,7 +729,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
           onDelete={() => setModal('delete')}
         />
       )}
-      <FinishDialog {...dialog('finish')} live={screen === 'present'} onConfirm={finish} />
+      {modal === 'finish' && <FinishDialog {...dialog('finish')} live={screen === 'present'} onConfirm={finish} />}
       <CompleteDialog
         {...dialog('complete')}
         emptyPages={deck?.pages.filter((p) => !p.script.trim()).length ?? 0}

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { backend } from '../backend';
+import { AuthProvider } from '../core/auth';
 import LegalDialog, { LegalLinks } from '../components/LegalDialog';
 import { Button, Field, s } from '../components/ui';
 import { theme } from '../theme';
@@ -9,7 +11,7 @@ const mascot = require('../../assets/brand/cuelog-mascot-v1.png');
 
 export type AuthMode = 'signUp' | 'logIn';
 
-/** Social sign-in. Needs the server (OAuth); until then the buttons explain that. */
+/** Social sign-in providers; Apple stays informational until its server setup is ready. */
 const SOCIAL = [
   {
     id: 'kakao',
@@ -32,23 +34,32 @@ const SOCIAL = [
     text: '#FFFFFF',
     style: { backgroundColor: '#000000', borderColor: '#000000' },
   },
-];
+] as const;
 
 type Props = {
   initialMode: AuthMode;
+  initialError?: string;
   onSignUp: (name: string, email: string, password: string) => Promise<string>;
   onLogIn: (email: string, password: string) => Promise<string>;
+  onSocialSignIn: (provider: AuthProvider) => string;
   onBack?: () => void;
 };
 
 /** Sign up or log in. Required before using the app. */
-export default function AuthScreen({ initialMode, onSignUp, onLogIn, onBack }: Props) {
+export default function AuthScreen({
+  initialMode,
+  initialError = '',
+  onSignUp,
+  onLogIn,
+  onSocialSignIn,
+  onBack,
+}: Props) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState('');
   const [reading, setReading] = useState<'terms' | 'privacy' | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
   const signUp = mode === 'signUp';
 
@@ -104,11 +115,17 @@ export default function AuthScreen({ initialMode, onSignUp, onLogIn, onBack }: P
               key={p.id}
               accessibilityRole="button"
               accessibilityLabel={`${p.label}로 ${signUp ? '가입하기' : '로그인'}`}
-              onPress={() =>
+              onPress={() => {
+                if ((p.id === 'google' || p.id === 'kakao') && backend.name === 'appwrite') {
+                  setError(onSocialSignIn(p.id));
+                  return;
+                }
                 setError(
-                  `${p.label} 로그인은 서버를 연결한 뒤 사용할 수 있어요. 지금은 이메일로 ${signUp ? '가입' : '로그인'}해주세요.`,
-                )
-              }
+                  backend.name === 'local'
+                    ? `${p.label} 로그인은 서버를 연결한 뒤 사용할 수 있어요. 지금은 이메일로 ${signUp ? '가입' : '로그인'}해주세요.`
+                    : `${p.label} 로그인은 아직 준비 중이에요. 이메일로 ${signUp ? '가입' : '로그인'}해주세요.`,
+                );
+              }}
               style={({ hovered }: any) => [styles.socialButton, p.style, hovered && { opacity: 0.88 }]}
             >
               <Text style={[styles.socialMark, { color: p.text }]}>{p.mark}</Text>
@@ -163,9 +180,11 @@ export default function AuthScreen({ initialMode, onSignUp, onLogIn, onBack }: P
           </Button>
         </View>
         <LegalLinks onOpen={setReading} />
-        <Text style={styles.note}>
-          지금은 계정이 이 기기에만 저장돼요. 서버가 연결되면 다른 기기에서도 쓸 수 있어요.
-        </Text>
+        {backend.name === 'local' && (
+          <Text style={styles.note}>
+            지금은 계정이 이 기기에만 저장돼요. 서버가 연결되면 다른 기기에서도 쓸 수 있어요.
+          </Text>
+        )}
       </View>
       <LegalDialog doc={reading} onClose={() => setReading(null)} />
     </KeyboardAvoidingView>

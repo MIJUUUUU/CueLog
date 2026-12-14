@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { backend, BackendError } from '../backend';
-import { nicknameError, signInError, signUpError, User } from '../core/auth';
+import { AuthProvider, nicknameError, signInError, signUpError, User } from '../core/auth';
 
 /**
  * Account and session for the screens. Checks the form first, then asks the backend (see src/backend),
@@ -23,10 +23,17 @@ async function attempt(task: () => Promise<unknown>): Promise<string> {
 export function useAuth() {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [authError, setAuthError] = useState('');
   const [onboarded, setOnboarded] = useState(false);
 
   useEffect(() => {
-    Promise.all([backend.auth.current().catch(() => null), AsyncStorage.getItem(ONBOARDED).catch(() => null)])
+    Promise.all([
+      backend.auth.current().catch((error) => {
+        setAuthError(error instanceof BackendError ? error.message : OFFLINE);
+        return null;
+      }),
+      AsyncStorage.getItem(ONBOARDED).catch(() => null),
+    ])
       .then(([current, seen]) => {
         setUser(current);
         setOnboarded(seen === '1');
@@ -36,15 +43,28 @@ export function useAuth() {
 
   /** Resolves '' on success, or an error message for the form. */
   async function signUp(name: string, email: string, password: string): Promise<string> {
+    setAuthError('');
     const error = signUpError(name, email, password);
     if (error) return error;
     return attempt(async () => setUser(await backend.auth.signUp({ name, email, password })));
   }
 
   async function signIn(email: string, password: string): Promise<string> {
+    setAuthError('');
     const error = signInError(email, password);
     if (error) return error;
     return attempt(async () => setUser(await backend.auth.signIn({ email, password })));
+  }
+
+  function startSocialSignIn(provider: AuthProvider): string {
+    setAuthError('');
+    if (!backend.auth.startOAuth) return '소셜 로그인은 서버를 연결한 뒤 사용할 수 있어요.';
+    try {
+      backend.auth.startOAuth(provider);
+      return '';
+    } catch (error) {
+      return error instanceof BackendError ? error.message : OFFLINE;
+    }
   }
 
   async function signOut() {
@@ -80,5 +100,17 @@ export function useAuth() {
     await AsyncStorage.setItem(ONBOARDED, '1').catch(() => {});
   }
 
-  return { ready, user, onboarded, signUp, signIn, signOut, completeProfile, updateProfile, finishOnboarding };
+  return {
+    ready,
+    user,
+    authError,
+    onboarded,
+    signUp,
+    signIn,
+    startSocialSignIn,
+    signOut,
+    completeProfile,
+    updateProfile,
+    finishOnboarding,
+  };
 }
