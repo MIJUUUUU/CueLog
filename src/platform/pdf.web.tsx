@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import * as picker from 'expo-document-picker';
 import { s } from '../components/ui';
-import { pdfIdOf, serverPdfIdOf } from '../core/pdfRefs';
+import { pdfIdOf, serverPdfIdOf, sharePdfIdOf } from '../core/pdfRefs';
 import { backend } from '../backend';
 type PdfJs = { getDocument: (...args: any[]) => any };
 let pdfjsPromise: Promise<PdfJs> | null = null;
@@ -35,8 +35,10 @@ function openDocument(uri: string): Promise<any> {
   const promise = (async () => {
     const pdfjs = await load();
     // Stored PDFs are read from IndexedDB; older decks may still hold a data URL.
-    const source =
-      pdfIdOf(uri) || serverPdfIdOf(uri)
+    const shared = sharePdfIdOf(uri);
+    const source = shared
+      ? { data: new Uint8Array(await (await backend.share!.loadPdf(shared)).arrayBuffer()) }
+      : pdfIdOf(uri) || serverPdfIdOf(uri)
         ? { data: new Uint8Array(await (await backend.files.loadPdf(uri)).arrayBuffer()) }
         : uri;
     return pdfjs.getDocument(source).promise;

@@ -18,6 +18,7 @@ src/backend/types.ts   ← 인터페이스: auth · decks · files
 | `auth`  | 현재 로그인 사용자, 가입, 로그인, 로그아웃, 프로필 수정 |
 | `decks` | 사용자별 발표 전체 불러오기·저장                        |
 | `files` | PDF 저장과 불러오기 (`deck.pdf`에는 참조값만 저장)      |
+| `share` | 권한별 공유 링크, 대본 수정, 발표 페이지 동기화         |
 
 ## 옮기기 쉽게 지키는 규칙
 
@@ -39,7 +40,7 @@ Appwrite 모드에서 새로 가져온 PDF는 Appwrite Storage에 비공개 파�
 1. 데이터베이스와 그 안의 테이블을 만든다. Appwrite 화면에 보이는 이름과 실제 ID는 다를 수 있다. 데이터베이스 ID를 `.env`의 `EXPO_PUBLIC_APPWRITE_DATABASE`에, 테이블 ID를 `EXPO_PUBLIC_APPWRITE_COLLECTION`에 적는다. 기존 API에서는 테이블을 컬렉션이라고 부른다.
 2. 테이블의 **행별 보안**을 켠다. 테이블에는 로그인한 사용자에게 **Create만** 허용한다. Read·Update·Delete를 모든 사용자에게 주면 다른 사람의 발표가 노출될 수 있다. 앱은 각 행 생성 시 소유자에게만 Read·Update·Delete를 부여한다.
 3. `data` 열을 **Mediumtext**로 만든다. 발표의 대본과 기록을 JSON으로 담으므로 16,383자로 제한되는 Text는 피한다. 새 빈 테이블이면 Required를 켜고, Array와 기본값은 사용하지 않는다. 소유자 구분은 `userId` 열이 아니라 행별 권한으로 처리한다.
-4. 같은 프로젝트의 Storage에 ID `cuelog-pdfs`인 버킷을 만든다(다른 ID를 쓰면 `.env`의 `EXPO_PUBLIC_APPWRITE_PDF_BUCKET`도 바꾼다). **File security**를 켜고, 버킷 권한은 로그인한 사용자에게 **Create만** 허용한다. Read·Update·Delete를 버킷 전체에 허용하지 않는다. 앱이 업로드 시 소유자에게만 파일 권한을 부여한다. PDF 확장자를 허용하고 최대 파일 크기는 20MB 이상으로 설정한다.
+4. 같은 프로젝트의 Storage에 PDF용 버킷을 만들고, 화면에 표시된 **실제 버킷 ID**를 `.env`의 `EXPO_PUBLIC_APPWRITE_PDF_BUCKET`에 적는다. 이름 `cuelog-pdfs`와 실제 ID는 다를 수 있다. **File security**를 켜고, 버킷 권한은 로그인한 사용자에게 **Create만** 허용한다. Read·Update·Delete를 버킷 전체에 허용하지 않는다. 앱이 업로드 시 소유자에게만 파일 권한을 부여한다. PDF 확장자를 허용하고 최대 파일 크기는 20MB 이상으로 설정한다.
 5. Expo 서버를 재시작한 뒤 발표·대본·메모·PDF를 저장한다. 새로고침하고 다른 브라우저에서 같은 계정으로 로그인해 모두 복원되는지 확인한다. PDF 업로드가 실패하면 발표 데이터는 기존 상태로 남는다.
 
 ## 서버 이전 순서(출시 전)
@@ -47,3 +48,7 @@ Appwrite 모드에서 새로 가져온 PDF는 Appwrite Storage에 비공개 파�
 1. 새 서버용 부품(`src/backend/<서버>.ts`) 작성 후 `backends`에 등록
 2. `.env`의 `EXPO_PUBLIC_BACKEND`와 주소 변경
 3. 개발 중 데이터는 테스트용이므로 옮기지 않고 새로 시작한다(비밀번호는 서버 간에 옮길 수 없다)
+
+## 공유 기능
+
+공유 링크는 `server/share-api`의 Appwrite Function이 발급하고 검사한다. 별도 `shares`·`share_live` 테이블과 함수 배포가 필요하다. 페이지 이동은 `share_live` 행의 Appwrite Realtime 이벤트로 전달한다. 설정 방법과 현재 제한은 [공유 API 안내](../server/share-api/README.md)를 참고한다. 앱의 `EXPO_PUBLIC_SHARE_API_URL` 또는 `EXPO_PUBLIC_APPWRITE_LIVE_TABLE`이 비어 있으면 공유 버튼이 나타나지 않는다.

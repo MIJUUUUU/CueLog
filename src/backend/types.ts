@@ -1,5 +1,6 @@
 import { AuthProvider, User } from '../core/auth';
 import { Deck } from '../core/model';
+import { ShareLink, ShareRole, ShareScope, SharedView, LiveState } from '../core/sharing';
 
 /**
  * The one place the app talks to a server. Screens and hooks only use these interfaces, so moving from one
@@ -39,10 +40,22 @@ export interface FileBackend {
   loadPdf(ref: string): Promise<Blob>;
 }
 
+export interface ShareBackend {
+  create(deckId: string, role: ShareRole, scope: ShareScope): Promise<ShareLink>;
+  list(deckId: string): Promise<ShareLink[]>;
+  revoke(id: string): Promise<void>;
+  read(id: string, anonymous?: boolean): Promise<SharedView>;
+  editPage(id: string, pageId: string, script: string, expectedUpdated: string): Promise<string>;
+  loadPdf(id: string): Promise<Blob>;
+  publishLive(deckId: string, pageId: string, status: LiveState['status']): Promise<void>;
+  subscribeLive(liveChannelId: string, onChange: () => void): Promise<() => void>;
+}
+
 export type Backend = {
   /** Shown in docs/logs, e.g. 'local' or 'appwrite'. */
   name: string;
   auth: AuthBackend;
   decks: DeckBackend;
   files: FileBackend;
+  share?: ShareBackend;
 };

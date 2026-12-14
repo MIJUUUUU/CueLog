@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Channel, Client, Realtime } from 'appwrite';
 import { Platform } from 'react-native';
 import { AuthProvider, normalizeEmail, User } from '../core/auth';
 import { Deck } from '../core/model';
@@ -20,6 +21,8 @@ const PROJECT = process.env.EXPO_PUBLIC_APPWRITE_PROJECT || '';
 const DATABASE = process.env.EXPO_PUBLIC_APPWRITE_DATABASE || 'cuelog';
 const DECKS = process.env.EXPO_PUBLIC_APPWRITE_COLLECTION || 'decks';
 const PDF_BUCKET = process.env.EXPO_PUBLIC_APPWRITE_PDF_BUCKET || '';
+const SHARE_API = (process.env.EXPO_PUBLIC_SHARE_API_URL || '').replace(/\/$/, '');
+const LIVE_TABLE = process.env.EXPO_PUBLIC_APPWRITE_LIVE_TABLE || '';
 /** Appwrite's cookie fallback for clients that can't keep its cookie (the iPad, strict browsers). */
 const FALLBACK_KEY = 'cuelog:appwrite-session';
 const OAUTH_STATE_KEY = 'cuelog:oauth:state';
@@ -110,6 +113,8 @@ function startOAuth(provider: AuthProvider) {
   ).join('');
   window.sessionStorage.setItem(OAUTH_STATE_KEY, state);
   const callback = new URL(window.location.pathname, window.location.origin);
+  const shareId = new URL(window.location.href).searchParams.get('share');
+  if (shareId) callback.searchParams.set('share', shareId);
   callback.searchParams.set(OAUTH_QUERY, provider);
   const failure = new URL(callback);
   failure.searchParams.set('failed', '1');
@@ -166,6 +171,45 @@ async function startSession(email: string, password: string) {
 }
 
 const deckCache = new Map<string, string>(); // deck id → JSON last saved, to send only what changed
+let liveQueue: Promise<unknown> = Promise.resolve();
+
+async function shareRequest<T>(method: string, path: string, body?: unknown, anonymous = false): Promise<T> {
+  if (!SHARE_API) throw new BackendError('공유 서버 주소가 아직 설정되지 않았어요.');
+  let jwt: string | undefined;
+  if (!anonymous) jwt = (await request<{ jwt: string }>('POST', '/account/jwts')).jwt;
+  let response: Response;
+  try {
+    response = await fetch(`${SHARE_API}${path}`, {
+      method,
+      headers: {
+        ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new BackendError('공유 서버에 연결하지 못했어요.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok)
+    throw Object.assign(new BackendError(data?.message || '공유 요청을 처리하지 못했어요.'), { code: response.status });
+  return data as T;
+}
+
+async function sharedPdf(id: string): Promise<Blob> {
+  if (!SHARE_API) throw new BackendError('공유 서버 주소가 아직 설정되지 않았어요.');
+  let jwt: string | undefined;
+  try {
+    jwt = (await request<{ jwt: string }>('POST', '/account/jwts')).jwt;
+  } catch (error) {
+    if (errorCode(error) !== 401) throw error;
+  }
+  const response = await fetch(`${SHARE_API}/links/${id}/pdf`, {
+    headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
+  });
+  if (!response.ok) throw new BackendError('공유 PDF를 불러오지 못했어요.');
+  return response.blob();
+}
 
 export const appwriteBackend: Backend = {
   name: 'appwrite',
@@ -272,8 +316,12 @@ export const appwriteBackend: Backend = {
         const data = JSON.stringify(deck);
         if (deckCache.get(deck.id) === data) continue;
         const fields = { data };
-        if (deckCache.has(deck.id)) await request('PATCH', `${path}/${deck.id}`, { data: fields });
-        else await request('POST', path, { documentId: deck.id, data: fields, permissions });
+        if (deckCache.has(deck.id)) {
+          const current = await request<{ data: string }>('GET', `${path}/${deck.id}`);
+          if (current.data !== deckCache.get(deck.id))
+            throw new BackendError('다른 사람이 발표를 수정했어요. 새로고침 후 다시 확인해주세요.');
+          await request('PATCH', `${path}/${deck.id}`, { data: fields });
+        } else await request('POST', path, { documentId: deck.id, data: fields, permissions });
         deckCache.set(deck.id, data);
       }
       for (const id of [...deckCache.keys()]) {
@@ -321,6 +369,42 @@ export const appwriteBackend: Backend = {
       if (!PDF_BUCKET) throw new BackendError('PDF 저장소가 설정되지 않았어요. 관리자에게 알려주세요.');
       const response = await send('GET', `/storage/buckets/${PDF_BUCKET}/files/${id}/download`);
       return response.blob();
+    },
+  },
+  share: {
+    create: (deckId, role, scope) => shareRequest('POST', '/links', { deckId, role, scope }),
+    async list(deckId) {
+      return (await shareRequest<{ links: import('../core/sharing').ShareLink[] }>('GET', `/decks/${deckId}/links`))
+        .links;
+    },
+    revoke: (id) => shareRequest('DELETE', `/links/${id}`),
+    read: (id, anonymous) => shareRequest('GET', `/links/${id}`, undefined, anonymous),
+    async editPage(id, pageId, script, expectedUpdated) {
+      return (
+        await shareRequest<{ updated: string }>('PATCH', `/links/${id}/page`, { pageId, script, expectedUpdated })
+      ).updated;
+    },
+    loadPdf: sharedPdf,
+    publishLive(deckId, pageId, status) {
+      const task = liveQueue
+        .catch(() => {})
+        .then(() => shareRequest<void>('POST', `/decks/${deckId}/live`, { pageId, status }));
+      liveQueue = task;
+      return task;
+    },
+    async subscribeLive(liveChannelId, onChange) {
+      if (Platform.OS !== 'web') return () => {};
+      if (!LIVE_TABLE || !liveChannelId) throw new BackendError('실시간 공유 설정을 확인해주세요.');
+      const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
+      const realtime = new Realtime(client);
+      const subscription = await realtime.subscribe(
+        Channel.tablesdb(DATABASE).table(LIVE_TABLE).row(liveChannelId),
+        onChange,
+      );
+      return () => {
+        void subscription.close();
+        void realtime.disconnect();
+      };
     },
   },
 };

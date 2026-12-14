@@ -43,10 +43,11 @@ export function useDeckStore(userId: string, notify: (text: string, kind?: 'erro
         }
         return true;
       })
-      .catch(() => {
+      .catch((error) => {
         if (latest.current === snapshot) {
-          setStatus(SAVE_ERROR);
-          notify(SAVE_ERROR, 'error');
+          const message = error instanceof BackendError ? error.message : SAVE_ERROR;
+          setStatus(message);
+          notify(message, 'error');
         }
         return false;
       });

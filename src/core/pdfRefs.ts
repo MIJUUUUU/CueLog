@@ -6,12 +6,15 @@ import { Deck } from './model';
  */
 const PREFIX = 'cuelog-pdf:';
 const SERVER_PREFIX = 'appwrite-pdf:';
+const SHARE_PREFIX = 'share-pdf:';
 
 export const toPdfRef = (id: string) => `${PREFIX}${id}`;
 export const pdfIdOf = (ref: string | undefined) => (ref?.startsWith(PREFIX) ? ref.slice(PREFIX.length) : null);
 export const toServerPdfRef = (id: string) => `${SERVER_PREFIX}${id}`;
 export const serverPdfIdOf = (ref: string | undefined) =>
   ref?.startsWith(SERVER_PREFIX) ? ref.slice(SERVER_PREFIX.length) : null;
+export const sharePdfIdOf = (ref: string | undefined) =>
+  ref?.startsWith(SHARE_PREFIX) ? ref.slice(SHARE_PREFIX.length).split(':')[0] : null;
 export const isDataUrl = (ref: string | undefined) => !!ref?.startsWith('data:');
 
 /** Stored PDF ids that no deck points to anymore (deleted deck, replaced PDF). `keep` protects ids not yet saved in any deck. */

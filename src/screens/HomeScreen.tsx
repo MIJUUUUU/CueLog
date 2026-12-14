@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import FitScroll from '../components/FitScroll';
 import { Button, Icon, IconName, s } from '../components/ui';
 import { Deck } from '../core/model';
@@ -9,6 +9,7 @@ import { shared } from './styles';
 
 const c = theme.colors;
 const mascot = require('../../assets/brand/cuelog-mascot-v1.png');
+const PAGE_SIZE = 20;
 
 type Props = {
   decks: Deck[];
@@ -24,6 +25,12 @@ type Props = {
 export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExample, onOpen }: Props) {
   const sorted = [...decks].sort((a, b) => b.updated.localeCompare(a.updated));
   const [view, setView] = useState<HomeView>('list');
+  const [query, setQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const filtered = query.trim()
+    ? sorted.filter((deck) => deck.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    : sorted;
+  const visible = filtered.slice(0, visibleCount);
   useEffect(() => {
     AsyncStorage.getItem(VIEW_KEY)
       .then((v) => (v === 'album' || v === 'list') && setView(v))
@@ -81,6 +88,34 @@ export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExa
           </View>
         </View>
       </View>
+      {decks.length > 0 && (
+        <View style={styles.search}>
+          <Icon name="search" size={18} />
+          <TextInput
+            value={query}
+            onChangeText={(value) => {
+              setQuery(value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            placeholder="발표 제목 검색"
+            placeholderTextColor={c.muted}
+            accessibilityLabel="발표 제목 검색"
+            style={styles.searchInput}
+          />
+          {query.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="검색어 지우기"
+              onPress={() => {
+                setQuery('');
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
+              <Icon name="x" size={18} />
+            </Pressable>
+          )}
+        </View>
+      )}
       {decks.length === 0 ? (
         <View style={styles.empty}>
           <Text style={s.h2}>첫 발표를 준비해볼까요?</Text>
@@ -88,31 +123,47 @@ export default function HomeScreen({ decks, wide, fit, disabled, onCreate, onExa
             PDF를 가져오거나 대본부터 시작해보세요.{'\n'}연습 기록은 이 기기에 차곡차곡 쌓여요.
           </Text>
         </View>
+      ) : filtered.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={s.h2}>검색 결과가 없어요</Text>
+          <Text style={s.muted}>다른 제목으로 찾아보세요.</Text>
+        </View>
       ) : (
-        <FitScroll fit={fit} fill={false} style={view === 'album' ? styles.album : { gap: 12 }}>
-          {view === 'album'
-            ? sorted.map((d) => (
+        <FitScroll fit={fit} fill={false} style={{ gap: 12 }}>
+          {view === 'album' ? (
+            <View style={styles.album}>
+              {visible.map((d) => (
                 <AlbumCard key={d.id} deck={d} width={`${(100 - (columns - 1) * 1.6) / columns}%`} onOpen={onOpen} />
-              ))
-            : sorted.map((d) => (
-                <Pressable
-                  key={d.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${d.title} 열기`}
-                  onPress={() => onOpen(d)}
-                  style={({ hovered }: any) => [shared.listRow, hovered && { backgroundColor: c.subtle }]}
-                >
-                  <View style={{ flex: 1, gap: 8 }}>
-                    <Text style={[s.body, { fontWeight: '600' }]}>{d.title}</Text>
-                    <Text style={s.muted}>
-                      {d.pages.length}쪽 · 목표 {Math.round(d.target / 60)}분 ·{' '}
-                      {d.sessions.length ? `${d.sessions.length}회 연습` : '아직 연습 전'}
-                    </Text>
-                  </View>
-                  {wide && <Text style={s.muted}>{new Date(d.updated).toLocaleDateString('ko-KR')}</Text>}
-                  <Icon name="chevron-right" />
-                </Pressable>
               ))}
+            </View>
+          ) : (
+            visible.map((d) => (
+              <Pressable
+                key={d.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${d.title} 열기`}
+                onPress={() => onOpen(d)}
+                style={({ hovered }: any) => [shared.listRow, hovered && { backgroundColor: c.subtle }]}
+              >
+                <View style={{ flex: 1, gap: 8 }}>
+                  <Text style={[s.body, { fontWeight: '600' }]}>{d.title}</Text>
+                  <Text style={s.muted}>
+                    {d.pages.length}쪽 · 목표 {Math.round(d.target / 60)}분 ·{' '}
+                    {d.sessions.length ? `${d.sessions.length}회 연습` : '아직 연습 전'}
+                  </Text>
+                </View>
+                {wide && <Text style={s.muted}>{new Date(d.updated).toLocaleDateString('ko-KR')}</Text>}
+                <Icon name="chevron-right" />
+              </Pressable>
+            ))
+          )}
+          {visibleCount < filtered.length && (
+            <View style={styles.more}>
+              <Button onPress={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+                더 보기 ({filtered.length - visibleCount}개 남음)
+              </Button>
+            </View>
+          )}
         </FitScroll>
       )}
     </View>
@@ -165,6 +216,18 @@ const styles = StyleSheet.create({
   toggleItem: { width: 34, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   toggleActive: { backgroundColor: c.surface },
   album: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 12,
+    backgroundColor: c.surface,
+  },
+  searchInput: { flex: 1, minHeight: 44, color: c.text, fontSize: 15 },
+  more: { alignItems: 'center', paddingVertical: 12 },
   card: { borderWidth: 1, borderColor: c.border, borderRadius: 16, backgroundColor: c.surface, overflow: 'hidden' },
   cardHover: { borderColor: c.softBorder },
   cover: { height: 132, padding: 14, gap: 10, backgroundColor: c.soft, justifyContent: 'space-between' },

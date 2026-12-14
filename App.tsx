@@ -13,6 +13,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AppHeader from './src/components/AppHeader';
+import ShareDialog from './src/components/ShareDialog';
 import {
   CompleteDialog,
   CreateDeckDialog,
@@ -45,6 +46,8 @@ import WorkspaceScreen from './src/screens/WorkspaceScreen';
 import { theme } from './src/theme';
 import Snackbar from './src/components/Snackbar';
 import { useAuth } from './src/hooks/useAuth';
+import { backend } from './src/backend';
+import SharedScreen from './src/screens/SharedScreen';
 import { useThemeMode } from './src/hooks/useThemeMode';
 import { canChangeTheme, installTheme, ThemeFamily, ThemeMode } from './src/platform/themeMode';
 import AuthScreen, { AuthMode } from './src/screens/AuthScreen';
@@ -71,6 +74,41 @@ type Modal =
   | 'unsaved';
 
 export default function App() {
+  const shareId =
+    Platform.OS === 'web' && typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('share')
+      : null;
+  return shareId ? <SharedEntry id={shareId} /> : <MainApp />;
+}
+
+function SharedEntry({ id }: { id: string }) {
+  const auth = useAuth();
+  const [login, setLogin] = useState(false);
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.root}>
+        {!auth.ready ? (
+          <View style={styles.center}>
+            <ActivityIndicator />
+          </View>
+        ) : login && !auth.user ? (
+          <AuthScreen
+            initialMode="logIn"
+            onSignUp={auth.signUp}
+            onLogIn={auth.signIn}
+            onSocialSignIn={auth.startSocialSignIn}
+            initialError={auth.authError}
+            onBack={() => setLogin(false)}
+          />
+        ) : (
+          <SharedScreen id={id} signedIn={!!auth.user} onLogin={() => setLogin(true)} />
+        )}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+function MainApp() {
   const themeMode = useThemeMode();
   const auth = useAuth();
   const [authView, setAuthView] = useState<'intro' | 'replay' | AuthMode>('intro');
@@ -140,6 +178,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   const [minutes, setMinutes] = useState('10');
   const [importing, setImporting] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [scriptOnly, setScriptOnly] = useState(false);
   const [showTimer, setShowTimer] = useState(true);
   const [showMemos, setShowMemos] = useState(true);
@@ -323,6 +362,8 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     if (live) {
       clock.current?.move(deck.pages[next].id);
       setPageIndex(next);
+      if (screen === 'present')
+        void backend.share?.publishLive(deck.id, deck.pages[next].id, 'presenting').catch(() => {});
     } else selectPage(next);
   }
 
@@ -475,6 +516,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
     clock.current = mode === 'practice' ? new RehearsalClock(deck.pages[0].id) : null;
     clock.current?.resume();
     setScreen(mode);
+    if (mode === 'present') void backend.share?.publishLive(deck.id, deck.pages[0].id, 'presenting').catch(() => {});
     setModal(null);
   }
   function toggleRunning() {
@@ -487,6 +529,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   function finish() {
     if (!deck) return;
     if (screen === 'present') {
+      void backend.share?.publishLive(deck.id, deck.pages[pageIndex].id, 'ended').catch(() => {});
       setModal(null);
       setScreen(deck.status === 'ready' ? 'ready' : 'editor');
       return;
@@ -619,6 +662,19 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
               setMinutes(String(deck.target / 60));
               setModal('settings');
             }}
+            onShare={
+              backend.share &&
+              process.env.EXPO_PUBLIC_SHARE_API_URL &&
+              process.env.EXPO_PUBLIC_APPWRITE_LIVE_TABLE &&
+              (Platform.OS === 'web' || process.env.EXPO_PUBLIC_WEB_URL)
+                ? () => {
+                    void store.flush().then((saved) => {
+                      if (saved) setShareOpen(true);
+                      else notify('발표를 저장한 뒤 공유할 수 있어요.', 'error');
+                    });
+                  }
+                : undefined
+            }
             onRequestComplete={() => setModal('complete')}
             onEdit={edit}
             onStart={start}
@@ -760,6 +816,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
         fromPdf={!!deck?.pages[pendingDelete]?.pdfPage}
         onConfirm={() => deletePage(pendingDelete)}
       />
+      {deck && <ShareDialog visible={shareOpen} deckId={deck.id} onClose={() => setShareOpen(false)} />}
     </SafeAreaView>
   );
 }

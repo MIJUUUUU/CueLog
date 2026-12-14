@@ -37,6 +37,7 @@ type Props = {
   onChangeFontSize: (px: number) => void;
   onTogglePages: () => void;
   onOpenSettings: () => void;
+  onShare?: () => void;
   onRequestComplete: () => void;
   onEdit: () => void;
   onStart: (mode: RehearsalMode) => void;
@@ -96,6 +97,11 @@ export default function WorkspaceScreen(props: Props) {
           </View>
         </View>
         <View style={s.actions}>
+          {props.onShare && (
+            <Button compact icon="share-2" onPress={props.onShare}>
+              공유
+            </Button>
+          )}
           {editing ? (
             <>
               <View nativeID="tour-settings">
