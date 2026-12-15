@@ -34,6 +34,8 @@ type Props = {
   onMove: (delta: number) => void;
   onCheck: () => void;
   onToggleRunning: () => void;
+  onShare: () => void;
+  preparingShare: boolean;
   onFinish: () => void;
   onCountPdf: (count: number) => void;
 };
@@ -59,6 +61,11 @@ export default function RehearsalScreen(props: Props) {
             </Text>
             <Text style={s.muted}>{!running ? '일시정지됨' : overTarget ? '목표 시간을 넘겼어요' : '전체 시간'}</Text>
           </View>
+        )}
+        {!practice && (
+          <Button compact icon="share-2" loading={props.preparingShare} onPress={props.onShare}>
+            공유
+          </Button>
         )}
       </View>
       <View style={[shared.workSheet, workSheetLayout(wide, width, fit)]}>

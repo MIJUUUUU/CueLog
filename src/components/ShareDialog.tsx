@@ -18,32 +18,43 @@ function linkUrl(id: string) {
 }
 
 export default function ShareDialog({
-  visible,
   deckId,
+  livePageId,
   onClose,
 }: {
-  visible: boolean;
   deckId: string;
+  livePageId?: string;
   onClose: () => void;
 }) {
   const [role, setRole] = useState<ShareRole>('view');
   const [scope, setScope] = useState<ShareScope>('slides');
   const [links, setLinks] = useState<ShareLink[]>([]);
+  const [loadingLinks, setLoadingLinks] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [created, setCreated] = useState('');
+  const [syncFailed, setSyncFailed] = useState(false);
+  const [copied, setCopied] = useState('');
 
   useEffect(() => {
-    if (!visible || !backend.share) return;
+    if (!backend.share) return;
     let alive = true;
     backend.share
       .list(deckId)
       .then((items) => alive && setLinks(items))
-      .catch((cause) => alive && setError(cause instanceof Error ? cause.message : '공유 링크를 불러오지 못했어요.'));
+      .catch((cause) => alive && setError(cause instanceof Error ? cause.message : '공유 링크를 불러오지 못했어요.'))
+      .finally(() => {
+        if (alive) setLoadingLinks(false);
+      });
     return () => {
       alive = false;
     };
-  }, [visible, deckId]);
+  }, [deckId]);
+
+  async function syncLive() {
+    if (!backend.share || !livePageId) return;
+    setSyncFailed(false);
+    await backend.share.publishLive(deckId, livePageId, 'presenting').catch(() => setSyncFailed(true));
+  }
 
   async function create() {
     if (!backend.share) return;
@@ -52,7 +63,7 @@ export default function ShareDialog({
     try {
       const link = await backend.share.create(deckId, role, scope);
       setLinks((items) => [link, ...items]);
-      setCreated(linkUrl(link.id));
+      await syncLive();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '공유 링크를 만들지 못했어요.');
     } finally {
@@ -67,7 +78,7 @@ export default function ShareDialog({
     try {
       await backend.share.revoke(id);
       setLinks((items) => items.filter((item) => item.id !== id));
-      if (created === linkUrl(id)) setCreated('');
+      if (copied === linkUrl(id)) setCopied('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '공유를 중지하지 못했어요.');
     } finally {
@@ -81,24 +92,26 @@ export default function ShareDialog({
       return;
     }
     try {
-      if (Platform.OS === 'web') await navigator.clipboard.writeText(url);
-      else await Share.share({ message: url });
-      setCreated(url);
+      if (Platform.OS === 'web') {
+        await navigator.clipboard.writeText(url);
+        setCopied(url);
+      } else await Share.share({ message: url });
     } catch {
-      setError('링크를 공유하지 못했어요. 아래 주소를 직접 복사해주세요.');
-      setCreated(url);
+      setError('링크를 공유하지 못했어요. 표시된 주소를 직접 복사해주세요.');
     }
   }
 
   return (
     <Dialog
-      visible={visible}
+      visible
       wide
       title="발표 공유하기"
       description="링크마다 권한과 보이는 내용을 정할 수 있어요."
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       footer={
-        <Button variant="primary" loading={busy} onPress={create}>
+        <Button variant="primary" loading={loadingLinks || busy} onPress={create}>
           링크 만들기
         </Button>
       }
@@ -166,16 +179,27 @@ export default function ShareDialog({
       <Text style={s.muted}>
         개인 메모와 연습 기록은 공유되지 않아요. 실전 중에는 발표자의 페이지 이동을 따라갈 수 있어요.
       </Text>
-      {Platform.OS === 'web' && window.location.hostname === 'localhost' && (
+      {Platform.OS === 'web' && !process.env.EXPO_PUBLIC_WEB_URL && window.location.hostname === 'localhost' && (
         <Text style={s.muted}>
           현재 링크는 localhost 주소라 다른 사람의 기기에서는 열리지 않아요. 웹 배포 주소를 설정한 뒤 공유해주세요.
         </Text>
       )}
       {!!error && <Text style={{ color: c.danger }}>{error}</Text>}
-      {!!created && (
-        <Text selectable style={s.body}>
-          {created}
-        </Text>
+      {syncFailed && (
+        <View style={{ gap: 8, alignItems: 'flex-start' }}>
+          <Text style={{ color: c.danger }}>링크를 만들었지만 현재 페이지를 동기화하지 못했어요.</Text>
+          <Button
+            compact
+            disabled={busy}
+            onPress={async () => {
+              setBusy(true);
+              await syncLive();
+              setBusy(false);
+            }}
+          >
+            페이지 동기화 다시 시도
+          </Button>
+        </View>
       )}
       {links.length > 0 && (
         <View style={{ gap: 10 }}>
@@ -190,10 +214,10 @@ export default function ShareDialog({
                 {linkUrl(link.id)}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button compact onPress={() => copy(linkUrl(link.id))}>
-                  {Platform.OS === 'web' ? '링크 복사' : '링크 공유'}
+                <Button compact disabled={busy} onPress={() => copy(linkUrl(link.id))}>
+                  {Platform.OS === 'web' ? (copied === linkUrl(link.id) ? '복사됨' : '링크 복사') : '링크 공유'}
                 </Button>
-                <Button compact variant="danger" onPress={() => revoke(link.id)}>
+                <Button compact disabled={busy} variant="danger" onPress={() => revoke(link.id)}>
                   공유 중지
                 </Button>
               </View>

@@ -71,6 +71,8 @@ type Modal =
   | 'signOut'
   | 'deletePage'
   | 'deleteSession'
+  | 'prepareShare'
+  | 'share'
   | 'unsaved';
 
 export default function App() {
@@ -178,7 +180,6 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   const [minutes, setMinutes] = useState('10');
   const [importing, setImporting] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const [scriptOnly, setScriptOnly] = useState(false);
   const [showTimer, setShowTimer] = useState(true);
   const [showMemos, setShowMemos] = useState(true);
@@ -189,6 +190,12 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
   const deck = decks.find((d) => d.id === active);
   const page = deck?.pages[pageIndex];
   const live = isLive(screen);
+  const canShare = Boolean(
+    backend.share &&
+      process.env.EXPO_PUBLIC_SHARE_API_URL &&
+      process.env.EXPO_PUBLIC_APPWRITE_LIVE_TABLE &&
+      (Platform.OS === 'web' || process.env.EXPO_PUBLIC_WEB_URL),
+  );
   // On wide screens the work screens fill the window; only inner areas (script, lists) scroll.
   // Pages like the profile and settings scroll as a whole instead.
   const fit = wide && screen !== 'profile' && screen !== 'settings';
@@ -247,7 +254,23 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
       rerender();
     }
   });
-  useRehearsalKeys(live && !modal, { onMove: move, onToggleRunning: toggleRunning }, [pageIndex, deck]);
+  useRehearsalKeys(live && !modal, { onMove: move, onToggleRunning: screen === 'practice' ? toggleRunning : undefined }, [
+    pageIndex,
+    deck,
+    screen,
+  ]);
+
+  async function openShare() {
+    if (modal) return;
+    if (!canShare) {
+      notify('Appwrite 공유 서버를 연결하면 발표 링크를 만들 수 있어요.');
+      return;
+    }
+    setModal('prepareShare');
+    const saved = await store.flush();
+    setModal((current) => (current === 'prepareShare' ? (saved ? 'share' : null) : current));
+    if (!saved) notify('발표를 저장한 뒤 공유할 수 있어요.', 'error');
+  }
 
   // ---- deck updates ----
 
@@ -662,19 +685,7 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
               setMinutes(String(deck.target / 60));
               setModal('settings');
             }}
-            onShare={
-              backend.share &&
-              process.env.EXPO_PUBLIC_SHARE_API_URL &&
-              process.env.EXPO_PUBLIC_APPWRITE_LIVE_TABLE &&
-              (Platform.OS === 'web' || process.env.EXPO_PUBLIC_WEB_URL)
-                ? () => {
-                    void store.flush().then((saved) => {
-                      if (saved) setShareOpen(true);
-                      else notify('발표를 저장한 뒤 공유할 수 있어요.', 'error');
-                    });
-                  }
-                : undefined
-            }
+            onShare={canShare ? openShare : undefined}
             onRequestComplete={() => setModal('complete')}
             onEdit={edit}
             onStart={start}
@@ -717,6 +728,8 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
               notify(`${pageIndex + 1}쪽에 체크했어요. 연습 후 다시 확인해보세요.`, 'success');
             }}
             onToggleRunning={toggleRunning}
+            onShare={openShare}
+            preparingShare={modal === 'prepareShare'}
             onFinish={() => {
               clock.current?.pause();
               setModal('finish');
@@ -816,7 +829,9 @@ function Cuelog({ auth, themeMode }: { auth: Signed; themeMode: ReturnType<typeo
         fromPdf={!!deck?.pages[pendingDelete]?.pdfPage}
         onConfirm={() => deletePage(pendingDelete)}
       />
-      {deck && <ShareDialog visible={shareOpen} deckId={deck.id} onClose={() => setShareOpen(false)} />}
+      {modal === 'share' && deck && (
+        <ShareDialog deckId={deck.id} livePageId={screen === 'present' ? page?.id : undefined} onClose={closeModal} />
+      )}
     </SafeAreaView>
   );
 }

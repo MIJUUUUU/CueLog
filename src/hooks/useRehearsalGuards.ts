@@ -46,7 +46,7 @@ const isTyping = (target: EventTarget | null) =>
  */
 export function useRehearsalKeys(
   enabled: boolean,
-  { onMove, onToggleRunning }: { onMove: (delta: number) => void; onToggleRunning: () => void },
+  { onMove, onToggleRunning }: { onMove: (delta: number) => void; onToggleRunning?: () => void },
   deps: unknown[],
 ) {
   useEffect(() => {
@@ -65,13 +65,13 @@ export function useRehearsalKeys(
     // Capture phase + stopPropagation: otherwise Space would also "press" whichever button has focus
     // (e.g. the pause button just clicked) and toggle twice. preventDefault stops the page from scrolling.
     const space = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || isTyping(e.target)) return;
+      if (!onToggleRunning || e.code !== 'Space' || isTyping(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) onToggleRunning();
     };
     const blockSpaceUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !isTyping(e.target)) {
+      if (onToggleRunning && e.code === 'Space' && !isTyping(e.target)) {
         e.preventDefault();
         e.stopPropagation();
       }
